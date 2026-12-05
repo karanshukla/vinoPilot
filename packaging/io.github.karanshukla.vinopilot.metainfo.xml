@@ -64,6 +64,13 @@
   </provides>
   <!-- Newest first. release.yml checks the tag has its line here. -->
   <releases>
+    <release version="0.9.1" date="2026-12-05">
+      <description>
+        <ul>
+          <li>Fix: card titles and the log status no longer overlap the controls at the end of the row</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.9.0" date="2026-11-27">
       <description>
         <ul>

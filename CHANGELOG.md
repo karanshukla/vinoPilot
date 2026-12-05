@@ -5,6 +5,12 @@ All notable changes to vinoPilot are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.1] - 2026-12-05
+
+### Fixed
+
+- Card titles and the log status no longer overlap the controls at the end of the row.
+
 ## [0.9.0] - 2026-11-27
 
 ### Features
