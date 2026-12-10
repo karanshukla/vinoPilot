@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
 
-use eframe::egui;
+use vino_ui::eframe::egui;
 use vino_ui::{theme, widgets};
 use vinopilot_core::catalog::{self, Action, Channel, Id};
 use vinopilot_core::detect::{Local, Paths};
@@ -392,8 +392,8 @@ fn tilde(path: &std::path::Path) -> String {
     }
 }
 
-impl eframe::App for Pilot {
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+impl vino_ui::eframe::App for Pilot {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut vino_ui::eframe::Frame) {
         self.follow_the_desktop_theme_on_focus(ui);
         Pilot::ui(self, ui);
         let entry = self.launcher_entry();

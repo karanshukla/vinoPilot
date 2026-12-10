@@ -2,7 +2,7 @@
 //! its logo, status, split Install button or Update/Uninstall actions, and
 //! inline confirmation or running-job feedback.
 
-use eframe::egui::{self, RichText, vec2};
+use vino_ui::eframe::egui::{self, RichText, vec2};
 use vino_ui::{Button, ChipKind, Icon, Tone, a11y, logo, theme, widgets};
 use vinopilot_core::catalog::{self, Action, Channel, Id};
 use vinopilot_core::detect::{Installed, Local, SystemPackage};

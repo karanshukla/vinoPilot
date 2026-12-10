@@ -1,6 +1,6 @@
 //! The header: the title, settings, and Check for updates / Update all.
 
-use eframe::egui;
+use vino_ui::eframe::egui;
 use vino_ui::{Button, ChipKind, widgets};
 use vinopilot_core::catalog::Id;
 

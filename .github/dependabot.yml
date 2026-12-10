@@ -21,12 +21,6 @@ updates:
       cargo:
         patterns: ["*"]
         update-types: ["minor", "patch"]
-    # eframe follows vino-user-interface's egui; bump them together by hand.
-    ignore:
-      - dependency-name: eframe
-        update-types: ["version-update:semver-minor", "version-update:semver-major"]
-      - dependency-name: egui_kittest
-        update-types: ["version-update:semver-minor", "version-update:semver-major"]
 
   # Actions stay pinned to commit SHAs; Dependabot bumps the SHA and the
   # version comment together.

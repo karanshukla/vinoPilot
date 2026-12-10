@@ -1,7 +1,7 @@
 //! The panel under the window while a job runs or has just ended: what it
 //! is, how it went, its progress and output, and Stop, Copy log or Close.
 
-use eframe::egui::{self, RichText};
+use vino_ui::eframe::egui::{self, RichText};
 use vino_ui::{Button, ChipKind, Tone, a11y, widgets};
 use vinopilot_core::catalog::Action;
 use vinopilot_core::job::Outcome;

@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 
-use egui_kittest::Harness;
+use vino_ui::egui_kittest::Harness;
 use vino_ui::{App, egui, theme};
 use vinopilot_core::Config;
 use vinopilot_core::catalog::{Channel, Id};

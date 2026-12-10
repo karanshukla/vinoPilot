@@ -4,9 +4,9 @@ mod support;
 
 use std::collections::HashMap;
 
-use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
 use vino_ui::App;
+use vino_ui::egui_kittest::Harness;
+use vino_ui::egui_kittest::kittest::Queryable;
 use vinopilot_core::catalog::{self, Channel, Id};
 use vinopilot_gui::Pilot;
 
