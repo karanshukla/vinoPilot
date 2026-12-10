@@ -21,22 +21,21 @@ Usage: vinopilot [--source-root DIR] [--json] <command>
 
 Commands:
   list                       list installed apps and install methods (offline)
-  check                      list installed apps and check for updates (online)
+  check                      check installed apps for updates (online)
   install <app> [--via WAY]  install an app; WAY is release (default), source,
                              pypi, crates, flatpak (vinowhisper, vinosearch), or
                              deb / rpm (vinoauthface)
-  update <app>... | --all    update installed apps using their current install method
+  update <app>... | --all    update installed apps
   uninstall <app> [--yes]    uninstall an app
   steps <app> <install|update|uninstall> [--via WAY]
-                             print the shell script an action runs without executing it
-  config [source_root [DIR]] show or set the source checkout directory
+                             print an action's shell script without running it
+  config [source_root [DIR]] show or set source checkout directory
 
 Apps: vinowhisper vinoauthface vinoopeneffects vinopop vinospeak vinosearch
       vinowatch ovfetch vinouserinterface vinopilot (the 'vino' prefix is optional)
 
---json: list and check print a single JSON document; install, update, and
-uninstall stream one JSON object per line: {\"event\":\"line\",\"text\":...}
-for output, followed by {\"event\":\"done\",...}.
+--json: list and check print JSON; install, update, and uninstall stream
+{\"event\":\"line\",\"text\":...} lines followed by {\"event\":\"done\",...}.
 ";
 
 struct Args {
@@ -270,13 +269,13 @@ fn print_duplicate_installs(components: &[status::Component]) {
             && !is_own_package(channel)
         {
             println!(
-                "\n{} is also installed via your system package manager and cannot be removed by vinopilot: {}",
+                "\n{} is also installed as a system package. Remove it with: {}",
                 component.name, system.remove
             );
         }
         for shadowed in &component.local.shadowed {
             println!(
-                "\n{} is installed in two locations: {} is active and {} is shadowed. Uninstall and reinstall to keep a single copy.",
+                "\n{} has two copies: {} runs, {} is shadowed. Uninstall and reinstall to clean up.",
                 component.name,
                 shadowed.runs.display(),
                 shadowed.hidden.display()
@@ -386,7 +385,7 @@ fn update(config: &Config, args: &Args, operands: &[String]) -> Result<(), Failu
             .filter_map(|component| Id::parse(&component.id))
             .collect();
         if todo.is_empty() && !args.json {
-            println!("Everything installed is up to date.");
+            println!("Everything is up to date.");
         }
         todo
     } else if operands.is_empty() {
@@ -448,7 +447,7 @@ fn uninstall(config: &Config, args: &Args, id: Id) -> Result<(), Failure> {
         (None, Some(found), _) => found,
         (None, None, Some(remove)) => {
             return Err(Failure::Failed(format!(
-                "{} is managed by your system package manager. Remove it with: {remove}",
+                "{} is installed as a system package. Remove it with: {remove}",
                 id.name()
             )));
         }

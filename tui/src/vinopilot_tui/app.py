@@ -174,7 +174,7 @@ class MissingScreen(ModalScreen[bool]):
         with Vertical(classes="dialog"):
             yield Label("vinopilot CLI isn't installed", classes="title")
             yield Static(
-                "The vinopilot CLI is needed to manage apps. Install it to ~/.local/bin now?\n\n"
+                "Install the vinopilot CLI to ~/.local/bin now?\n\n"
                 f"Manual install:\n  curl -fsSL {cli.INSTALLER} | bash -s -- --no-gui"
             )
             with Horizontal(classes="buttons"):
@@ -200,7 +200,7 @@ class MissingScreen(ModalScreen[bool]):
                 self.app.call_from_thread(self.dismiss, True)
                 return
             else:
-                why = event.reason or "vinopilot command not found after installation"
+                why = event.reason or "vinopilot not found after install"
                 self.app.call_from_thread(log.write, f"✗ Not installed: {why}")
         self.app.call_from_thread(self.query_one("#install", Button).__setattr__, "disabled", False)
 
@@ -326,7 +326,7 @@ class PilotApp(App[None]):
         if getattr(self, "source_root", ""):
             parts.append(f"source folder {tilde(self.source_root)}")
         if busy:
-            parts.append(busy + ("" if self.job is None else "  (press Esc to stop)"))
+            parts.append(busy + ("" if self.job is None else "  (Esc to stop)"))
         elif self.checked:
             n = sum(
                 1
@@ -366,7 +366,7 @@ class PilotApp(App[None]):
             return False
         if self.job is not None:
             self.notify(
-                f"{self.job.label} is still running (press Esc to stop)",
+                f"{self.job.label} is running (Esc to stop)",
                 severity="warning",
             )
             return False
@@ -391,7 +391,7 @@ class PilotApp(App[None]):
         channels = component.get("channels") or []
         if not channels:
             self.notify(
-                f"{component['name']} has no available install methods",
+                f"{component['name']} has no install methods",
                 severity="warning",
             )
             return
@@ -482,7 +482,7 @@ class PilotApp(App[None]):
         except (CommandError, OSError) as e:
             self.log_line(f"✗ {e}")
             return
-        self.push_screen(TextScreen(f"Steps for {action} {component['name']}", text))
+        self.push_screen(TextScreen(f"Steps: {action} {component['name']}", text))
 
     def action_source_root(self) -> None:
         if not self.ready():
@@ -544,7 +544,7 @@ class PilotApp(App[None]):
 def main() -> None:
     parser = argparse.ArgumentParser(
         prog="vinopilot-tui",
-        description="Terminal UI for managing the vinoPilot apps",
+        description="Terminal UI for managing vinoPilot apps",
     )
     parser.add_argument("--version", action="version", version=f"vinopilot-tui {__version__}")
     parser.parse_args()
