@@ -1,6 +1,6 @@
 //! The settings popover in the header: where source checkouts go.
 
-use eframe::egui::{self, RichText};
+use vino_ui::eframe::egui::{self, RichText};
 use vino_ui::{Button, theme, widgets};
 use vinopilot_core::catalog::Id;
 use vinopilot_core::config;

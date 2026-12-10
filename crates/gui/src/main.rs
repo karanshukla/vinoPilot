@@ -1,8 +1,8 @@
-use eframe::egui;
+use vino_ui::eframe::egui;
 use vino_ui::theme;
 use vinopilot_gui::{Pilot, VERSION, desktop};
 
-fn main() -> eframe::Result {
+fn main() -> vino_ui::eframe::Result {
     match std::env::args().nth(1).as_deref() {
         Some("--version" | "-V") => {
             println!("vinopilot-gui {VERSION}");
@@ -33,7 +33,7 @@ fn main() -> eframe::Result {
         _ => {}
     }
     let app_title_bar = vino_ui::window::app_title_bar();
-    let options = eframe::NativeOptions {
+    let options = vino_ui::eframe::NativeOptions {
         viewport: vino_ui::window::viewport(
             egui::ViewportBuilder::default()
                 .with_title("vinoPilot")
@@ -44,7 +44,7 @@ fn main() -> eframe::Result {
         ),
         ..Default::default()
     };
-    eframe::run_native(
+    vino_ui::eframe::run_native(
         "vinoPilot",
         options,
         Box::new(|cc| {
