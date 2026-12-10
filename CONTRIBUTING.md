@@ -41,4 +41,4 @@ CI also builds the release tarball, `.deb`, `.rpm`, and Flatpak using the same s
 1. Add a component identifier: if the app is already in `vino-user-interface`'s `App` enum, it maps through `Id::App`; otherwise add a new variant to `Id` with its name, blurb, and repository.
 2. Define its scripts in `catalog::steps` for every channel returned by `channels()` (a test fails until all combinations are defined).
 3. Add local installation detection in `detect::local`.
-4. Add a card to the GUI's `CARDS` array (keeping the 3×3 grid complete) and add a row to the table in `README.md`.
+4. Add a card to `CARDS` in `crates/gui/src/cards.rs` and add a row to the table in `README.md`.

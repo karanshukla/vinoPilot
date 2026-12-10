@@ -1,8 +1,6 @@
 # vinoPilot TUI
 
-A terminal user interface for [vinoPilot](https://github.com/karanshukla/vinopilot). It displays a table of the `vinoPilot` apps with their installed versions, installation methods, and update status, streams installer output underneath, and maps each action to a single key.
-
-`vinopilot-tui` is a thin frontend over the Rust `vinopilot` CLI: all state comes from `vinopilot --json` and every action executes `vinopilot`, keeping behavior identical to the GUI. If `vinopilot` is not yet installed, the startup screen offers to download and install it from the latest release using the standard checksum-verified installer.
+Terminal UI for [vinoPilot](https://github.com/karanshukla/vinopilot), built over `vinopilot --json`. If `vinopilot` is not installed yet, the startup screen offers to install it from the latest release.
 
 ## Install
 
@@ -11,27 +9,27 @@ uv tool install vinopilot
 vinopilot-tui
 ```
 
-You can also install with `pipx install vinopilot`. The command is named `vinopilot-tui` rather than `vinopilot` so it does not collide with the Rust `vinopilot` binary in `~/.local/bin`.
+`pipx install vinopilot` also works. The binary is named `vinopilot-tui` to avoid colliding with the Rust `vinopilot` binary in `~/.local/bin`.
 
 ## Keybindings
 
 | Key | Action |
 |---|---|
-| `c` | Check for updates (the only network lookup aside from running install/update actions) |
-| `i` | Install the selected app (prompts for an install method when multiple are available) |
-| `u` | Update the selected app using its current install method |
-| `a` | Update all apps with available updates, including `vinoPilot` itself |
-| `p` | Check for a newer `vinoPilot` release (shown in the status line), update it, and restart |
-| `x` | Uninstall the selected app (asks for confirmation) |
-| `s` | Preview the shell script an action would run without executing it |
-| `r` | Change the source checkout directory |
-| `Esc` | Stop the currently running action |
+| `c` | Check for updates (online) |
+| `i` | Install selected app |
+| `u` | Update selected app |
+| `a` | Update all apps with available updates, including `vinoPilot` |
+| `p` | Check for, update, or restart into a new `vinoPilot` release |
+| `x` | Uninstall selected app (prompts for confirmation) |
+| `s` | Preview action shell script without running it |
+| `r` | Change source checkout directory |
+| `Esc` | Stop running action |
 | `q` | Quit |
 
-After an action completes, the table refreshes automatically (offline by default, or online if you previously ran an update check).
+The table refreshes automatically after each action.
 
-## Limitations and configuration
+## Notes
 
-- `vinoAuthFace` steps run via `pkexec`. On a desktop session, your polkit agent prompts for your password in a dialog. Over SSH without a polkit agent, `pkexec` cannot prompt and the action fails.
-- Pressing `Esc` stops the `vinopilot` process, but a child process already running as root under `pkexec` continues to completion.
-- Set `VINOPILOT_BIN=/path/to/vinopilot` to target a specific CLI binary (for example, a local Cargo build).
+- `vinoAuthFace` runs via `pkexec` and needs a desktop polkit agent (fails over plain SSH).
+- Pressing `Esc` stops `vinopilot`, though an already-running `pkexec` child continues until it finishes.
+- Set `VINOPILOT_BIN=/path/to/vinopilot` to use a specific CLI binary.

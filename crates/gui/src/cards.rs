@@ -293,8 +293,8 @@ fn title_row(
         }
         if let Some(shadowed) = local.shadowed.first() {
             widgets::tag(ui, Tone::Warn, "2 copies").on_hover_text(format!(
-                "Running {}. Another copy at {} is ignored.\n\
-                 Uninstall and reinstall to clean this up.",
+                "Running {}. {} is ignored.\n\
+                 Uninstall and reinstall to clean up.",
                 tilde(&shadowed.runs),
                 tilde(&shadowed.hidden)
             ));

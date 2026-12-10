@@ -1,36 +1,32 @@
 # vinoPilot
 
-A single tool to install, update, and uninstall the [vinoPilot](https://vinopilot.ca/) apps. Each app already ships its own checksum-verified installer; `vinoPilot` tracks how each app was installed on your system, checks for newer versions from that source, and invokes the matching installer.
+Install, update, and uninstall the [vinoPilot](https://vinopilot.ca/) apps from one place. It detects existing installs on disk, checks the matching source for updates, and runs each app's installer. It stays offline until you run **Check for updates** or `vinopilot check`.
 
-![The vinoPilot window in the dark theme: a grid of app cards, each with its version, install method, and Update or Install button](docs/images/window-dark.png)
+![vinoPilot window in dark theme](docs/images/window-dark.png)
 
 ## Managed components
 
 | Component | Release | Source | Package |
 |---|---|---|---|
 | [vinoWhisper](https://github.com/karanshukla/vinoWhisper) | Yes, or Flatpak | Yes | [PyPI](https://pypi.org/project/vinowhisper/) |
-| [vinoAuthFace](https://github.com/karanshukla/vinoAuthFace) | Yes (prompts for password) | Yes | |
+| [vinoAuthFace](https://github.com/karanshukla/vinoAuthFace) | Yes (`pkexec`) | Yes | |
 | [vinoOpenEffects](https://github.com/karanshukla/vinoOpenEffects) | Yes | Yes | |
 | [vinoPop](https://github.com/karanshukla/vinoPop) | Yes | Yes | |
 | [vinoSpeak](https://github.com/karanshukla/vinoSpeak) | Yes | Yes | [PyPI](https://pypi.org/project/vinospeak/) |
 | [vinoSearch](https://github.com/karanshukla/vinoSearch) | Yes, or Flatpak | Yes | |
 | [vinoWatch](https://github.com/karanshukla/vinoWatch) | Yes | Yes | |
 | [ovfetch](https://github.com/karanshukla/ovfetch) | Yes | Yes | [crates.io](https://crates.io/crates/ovfetch) |
-| [vinoUserInterface](https://github.com/karanshukla/vinoUserInterface) | | Git checkout that builds | Library (nothing installed) |
+| [vinoUserInterface](https://github.com/karanshukla/vinoUserInterface) | | Checkout | Library |
 | vinoPilot itself | Yes | Yes | [crates.io](https://crates.io/crates/vinopilot) |
 
-- **Release:** Runs the app's official one-line installer from its latest GitHub release and verifies downloads against `SHA256SUMS`.
-- **Source:** Clones the repository into your source directory and runs the checkout's install script.
-- **Package:** Installs via `uv tool` (for PyPI) or `cargo install` (for crates.io).
-
-`vinoPilot` does not maintain a private database of installed apps. Instead, it detects existing installations directly on your system, so apps you installed manually are also recognized. It stays offline until you click **Check for updates** or run `vinopilot check`. See [docs/how-it-works.md](docs/how-it-works.md) for details on install methods, detection, and limitations.
+Release runs each app's `SHA256SUMS`-verified installer. Source clones into your source directory and builds locally. Package uses `uv tool` (PyPI) or `cargo install` (crates.io). See [docs/how-it-works.md](docs/how-it-works.md).
 
 ## Install
 
-Download the Flatpak, `.deb`, or `.rpm` from the [latest release](https://github.com/karanshukla/vinopilot/releases/latest). Every package includes both `vinopilot` (the CLI) and `vinopilot-gui` (the desktop window) and adds vinoPilot to your application menu.
+Download the Flatpak, `.deb`, or `.rpm` from the [latest release](https://github.com/karanshukla/vinopilot/releases/latest) (Linux `x86_64` only). Each package includes `vinopilot`, `vinopilot-gui`, and an app menu entry.
 
 ```sh
-# Flatpak (any distro, including rpm-ostree systems like Silverblue, Kinoite, and Bazzite)
+# Flatpak (any distro, including rpm-ostree)
 curl -fsSLO https://github.com/karanshukla/vinopilot/releases/latest/download/vinopilot-x86_64.flatpak
 flatpak install --user ./vinopilot-x86_64.flatpak
 
@@ -42,63 +38,44 @@ sudo apt install ./vinopilot-x86_64.deb
 sudo dnf install https://github.com/karanshukla/vinopilot/releases/latest/download/vinopilot-x86_64.rpm
 ```
 
-Prebuilt release binaries are provided for Linux `x86_64` only, matching the apps `vinoPilot` manages.
-
-See [docs/install.md](docs/install.md) for the non-root one-line installer, crates.io, building from a Git checkout, Flatpak host permissions, and self-updating or uninstalling `vinoPilot`.
+See [docs/install.md](docs/install.md) for the non-root installer, crates.io, building from source, Flatpak permissions, updating, and uninstalling.
 
 ## Desktop window
 
-The GUI displays a responsive grid of cards for the eight apps (including `vinoPilot` itself) plus a **Developer & runtime** section for `ovfetch` and `vinoUserInterface`, with **All**, **Installed**, and **Updates** filters. Each card shows its installed version, install method, and **Install** (with a dropdown for other install methods) or **Update** and **Uninstall…** actions. Installer output streams into a panel at the bottom with a **Stop** button.
-
-- **Update all** appears once an update check finds available updates.
-- Update `vinoPilot` from its own card, then click **Restart to use …** to relaunch into the new version.
-- `vinoAuthFace` installs system-wide, so its actions run via `pkexec` and prompt for your password. It can be a `.deb` or `.rpm` too (`--via deb` or `--via rpm`).
-
-The window follows your desktop's light or dark theme and adapts its column count to the window width (from four columns on wide displays down to one column when tiled):
+`vinopilot-gui` shows a grid of cards with **All**, **Installed**, and **Updates** filters, a **Developer & runtime** section for `ovfetch` and `vinoUserInterface`, and an installer log panel at the bottom. Update `vinoPilot` from its own card, then click **Restart to use …**. `vinoAuthFace` runs via `pkexec` (or `--via deb` / `--via rpm`).
 
 <p align="center">
-  <img src="docs/images/window-light.png" width="64%" alt="The window in the light theme">
-  <img src="docs/images/narrow-dark.png" width="27%" alt="The window at 420 px wide: one column of cards">
+  <img src="docs/images/window-light.png" width="64%" alt="vinoPilot window in light theme">
+  <img src="docs/images/narrow-dark.png" width="27%" alt="vinoPilot window at narrow width">
 </p>
 
 ## Command line
 
 ```sh
-vinopilot list                    # show installed apps and install methods (offline)
-vinopilot check                   # also query the newest version of each app (online)
+vinopilot list                    # installed apps and install methods (offline)
+vinopilot check                   # also check for updates (online)
 vinopilot install whisper --via pypi
 vinopilot update --all
 vinopilot uninstall pop
-vinopilot steps search install    # print the shell script an action would run without executing it
+vinopilot steps search install    # print the shell script without running it
 ```
 
-- App names work with or without the `vino` prefix.
-- `--via` accepts `release` (default), `source`, `pypi`, `crates`, and `flatpak` (for `vinoWhisper` and `vinoSearch`).
-- **Exit codes:** `0` succeeded, `1` failed, `2` invalid CLI usage.
-- Options can appear anywhere on the command line. Short flags can be combined (`-yh`), `--` ends option parsing, and passing a value to a flag that takes none (such as `--json=x`) is rejected.
+App names work with or without the `vino` prefix. `--via` accepts `release` (default), `source`, `pypi`, `crates`, `flatpak` (`vinoWhisper`, `vinoSearch`), and `deb` or `rpm` (`vinoAuthFace`). Exit codes: `0` ok, `1` failed, `2` usage error.
 
-Passing `--json` exposes a machine-readable API: `list` and `check` output a single JSON document, while install/update/uninstall actions stream one JSON event per line. Frontends in other languages can drive `vinopilot --json` directly instead of reimplementing the catalog. See [docs/json-api.md](docs/json-api.md) for the schema.
+Pass `--json` for machine-readable output (`list` and `check` print one JSON object; actions stream JSON lines). See [docs/json-api.md](docs/json-api.md).
 
-A terminal UI is also available as a lightweight [Textual](https://textual.textualize.io/) frontend over `vinopilot --json`: install with `uv tool install vinopilot` and run `vinopilot-tui`. See [tui/README.md](tui/README.md).
+For a terminal UI over `vinopilot --json`, install with `uv tool install vinopilot` and run `vinopilot-tui`. See [tui/README.md](tui/README.md).
 
 ## Limitations
 
-- **Uninstalling an app deletes its downloaded models** while keeping user data and settings. Each app's own uninstaller defines what is removed.
-- **Uninstalling a source install moves its checkout to the trash**, unless the repository contains uncommitted, unpushed, or stashed work.
-- **Detection for manually installed apps is best-effort.**
-- Installers run without an interactive terminal, so each runs with its non-interactive defaults.
-
-See the full list in [docs/how-it-works.md](docs/how-it-works.md#limits).
+Uninstalling an app deletes its downloaded models while keeping user data and settings, and moves clean source checkouts to the trash. Manual install detection is best-effort, and installers run non-interactively. See [docs/how-it-works.md](docs/how-it-works.md#limits).
 
 ## Repository layout
 
-| Path | Description |
-|---|---|
-| `crates/core` | `vinopilot-core`: catalog (install, update, and uninstall steps per method), local detection, remote version checks, and the job runner (no UI) |
-| `crates/cli` | `vinopilot`: CLI binary and `--json` API |
-| `crates/gui` | `vinopilot-gui`: egui desktop window built with [vinoUserInterface](https://github.com/karanshukla/vinoUserInterface) |
-| `tui/` | `vinopilot-tui`: Python Textual terminal UI distributed on PyPI |
-| `install.sh` | One-line installer and source-checkout installer |
-| `packaging/` | Packaging metadata for `.deb`, `.rpm`, and Flatpak builds |
+- `crates/core`: catalog, local detection, remote checks, and job runner
+- `crates/cli`: `vinopilot` CLI and `--json` API
+- `crates/gui`: `vinopilot-gui` desktop window
+- `tui/`: `vinopilot-tui` Python Textual frontend
+- `install.sh` & `packaging/`: release/source installer and `.deb`/`.rpm`/Flatpak builds
 
-Visit [vinopilot.ca](https://vinopilot.ca/) for the full suite of apps. Issues and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md) to contribute, or [vinopilot.ca](https://vinopilot.ca/) for the app suite.
