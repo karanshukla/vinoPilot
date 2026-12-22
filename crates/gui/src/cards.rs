@@ -3,7 +3,7 @@
 //! inline confirmation or running-job feedback.
 
 use vino_ui::eframe::egui::{self, RichText, vec2};
-use vino_ui::{Button, ChipKind, Icon, Tone, a11y, logo, theme, widgets};
+use vino_ui::{Button, ChipKind, Icon, MenuItem, Tone, a11y, logo, theme, widgets};
 use vinopilot_core::catalog::{self, Action, Channel, Id};
 use vinopilot_core::detect::{Installed, Local, SystemPackage};
 use vinopilot_core::job::Outcome as JobOutcome;
@@ -17,7 +17,9 @@ const MAX_COLUMNS: usize = 4;
 const CARD_MIN: f32 = 268.0;
 /// Minimum cell height in multi-column rows so adjacent cards align at 1x scale
 /// without clipping taller content at 2x text scale.
-const CARD_MIN_HEIGHT: f32 = 138.0;
+const CARD_MIN_HEIGHT: f32 = 193.0;
+/// The card's outline and the padding inside it.
+const CARD_MARGIN: f32 = 16.0;
 pub(super) const GAP: f32 = 14.0;
 const COMPACT_GAP: f32 = 10.0;
 /// The grid stops growing here, so cards don't stretch across an ultrawide screen.
@@ -137,18 +139,19 @@ impl Pilot {
         let mut copy_clicked = false;
         let install_from = format!("Install options for {}", id.name());
 
-        let tinted = confirming || running_here.is_some();
-        let margin = if tinted { 12.0 } else { 0.0 };
-        let vertical_pad = if single_column { 10 } else { 12 };
-        let fill = if confirming {
-            palette.error_tint
+        let margin = CARD_MARGIN - 1.0;
+        let vertical_pad = if single_column { 11 } else { 13 };
+        let (fill, outline) = if confirming {
+            (palette.error_tint, palette.error_rule)
         } else if running_here.is_some() {
-            palette.tint
+            (palette.tint, palette.accent)
         } else {
-            egui::Color32::TRANSPARENT
+            (palette.surface, palette.rule)
         };
-        let shown = egui::Frame::new()
+        egui::Frame::new()
             .fill(fill)
+            .stroke(egui::Stroke::new(1.0, outline))
+            .corner_radius(theme::shape::LARGE_INCREASED)
             .inner_margin(egui::Margin {
                 left: margin as i8,
                 right: margin as i8,
@@ -156,7 +159,7 @@ impl Pilot {
                 bottom: vertical_pad,
             })
             .show(ui, |ui| {
-                ui.set_width((width - 2.0 * margin).max(1.0));
+                ui.set_width((width - 2.0 * CARD_MARGIN).max(1.0));
                 if !single_column {
                     ui.set_min_height(CARD_MIN_HEIGHT - 24.0);
                 }
@@ -167,7 +170,7 @@ impl Pilot {
                     ui,
                     id,
                     &local,
-                    width - 2.0 * margin,
+                    width - 2.0 * CARD_MARGIN,
                     copied_now,
                     &mut copy_clicked,
                 );
@@ -205,27 +208,6 @@ impl Pilot {
                     });
                 }
             });
-        let rect = shown.response.rect;
-        let painter = ui.painter();
-        if confirming {
-            painter.rect_filled(
-                egui::Rect::from_min_size(rect.min, vec2(3.0, rect.height())),
-                0.0,
-                palette.error,
-            );
-        } else if running_here.is_some() {
-            painter.rect_filled(
-                egui::Rect::from_min_size(rect.min, vec2(3.0, rect.height())),
-                0.0,
-                palette.accent,
-            );
-        }
-        painter.hline(
-            rect.left()..=rect.right(),
-            rect.top(),
-            egui::Stroke::new(1.0, palette.rule),
-        );
-
         self.confirm = outcome.confirm;
         if copy_clicked {
             self.copied = Some((id, now));
@@ -382,9 +364,8 @@ fn action_buttons(
                         ui.set_min_width(170.0);
                         for &channel in channels {
                             let label = format!("Install from {}", channel.label(id));
-                            if ui.button(label).clicked() {
+                            if ui.add(MenuItem::new(&label)).clicked() {
                                 outcome.intent = Some((channel, Action::Install));
-                                ui.close();
                             }
                         }
                     },
@@ -479,7 +460,7 @@ fn distro_tag(ui: &mut egui::Ui, system: &SystemPackage, copied: bool) -> bool {
     )
     .fill(palette.warn_tint)
     .stroke(egui::Stroke::NONE)
-    .corner_radius(4.0)
+    .corner_radius(theme::shape::SMALL)
     .min_size(vec2(0.0, 16.0));
     let response = ui
         .scope(|ui| {
