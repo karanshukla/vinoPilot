@@ -1,10 +1,14 @@
-# vinoPilot
+<p align="center"><img src="crates/gui/data/io.github.karanshukla.vinopilot.svg" width="96" height="96" alt="vinoPilot logo"></p>
 
-Install, update, and uninstall the [vinoPilot](https://vinopilot.ca/) apps from one place. It detects existing installs on disk, checks the matching source for updates, and runs each app's installer. It stays offline until you run **Check for updates** or `vinopilot check`.
+<h1 align="center">vinoPilot</h1>
 
-![vinoPilot window in dark theme](docs/images/window-dark.png)
+<p align="center">Install, update and remove the vino apps from one window.</p>
 
-## Managed components
+<p align="center"><img src="docs/images/window-dark.png" width="800" alt="The vinoPilot window: a card for each vino app with its version and Update and Uninstall buttons"></p>
+
+[The vino apps](https://vinopilot.ca/) bring Copilot+ PC features to Linux, running locally on an Intel NPU. vinoPilot finds the ones you have, checks for updates when you ask, and runs each app's own installer. It stays offline until you click **Check for updates**.
+
+## What it manages
 
 | Component | Release | Source | Package |
 |---|---|---|---|
@@ -19,11 +23,11 @@ Install, update, and uninstall the [vinoPilot](https://vinopilot.ca/) apps from 
 | [vinoUserInterface](https://github.com/karanshukla/vinoUserInterface) | | Checkout | Library |
 | vinoPilot itself | Yes | Yes | [crates.io](https://crates.io/crates/vinopilot) |
 
-Release runs each app's `SHA256SUMS`-verified installer. Source clones into your source directory and builds locally. Package uses `uv tool` (PyPI) or `cargo install` (crates.io). See [docs/how-it-works.md](docs/how-it-works.md).
+**Release** runs the app's own installer, checked against its `SHA256SUMS`. **Source** clones the repo and builds it. **Package** uses `uv tool` or `cargo install`. [How it works](docs/how-it-works.md) has the details.
 
 ## Install
 
-Download the Flatpak, `.deb`, or `.rpm` from the [latest release](https://github.com/karanshukla/vinopilot/releases/latest) (Linux `x86_64` only). Each package includes `vinopilot`, `vinopilot-gui`, and an app menu entry.
+Pick one. Each has the window and the `vinopilot` command.
 
 ```sh
 # Flatpak (any distro, including rpm-ostree)
@@ -38,44 +42,41 @@ sudo apt install ./vinopilot-x86_64.deb
 sudo dnf install https://github.com/karanshukla/vinopilot/releases/latest/download/vinopilot-x86_64.rpm
 ```
 
-See [docs/install.md](docs/install.md) for the non-root installer, crates.io, building from source, Flatpak permissions, updating, and uninstalling.
+[Installing](docs/install.md) covers the installer that needs no root, crates.io, building from source, and uninstalling.
 
-## Desktop window
+## Requirements
 
-`vinopilot-gui` shows a grid of cards with **All**, **Installed**, and **Updates** filters, a **Developer & runtime** section for `ovfetch` and `vinoUserInterface`, and an installer log panel at the bottom. Update `vinoPilot` from its own card, then click **Restart to use …**. `vinoAuthFace` runs via `pkexec` (or `--via deb` / `--via rpm`).
+- Linux on `x86_64`.
 
-<p align="center">
-  <img src="docs/images/window-light.png" width="64%" alt="vinoPilot window in light theme">
-  <img src="docs/images/narrow-dark.png" width="27%" alt="vinoPilot window at narrow width">
-</p>
+## Usage
 
-## Command line
+Open **vinoPilot** from your app menu, or use the terminal:
 
 ```sh
-vinopilot list                    # installed apps and install methods (offline)
-vinopilot check                   # also check for updates (online)
+vinopilot list                    # what's installed (offline)
+vinopilot check                   # look for updates (online)
 vinopilot install whisper --via pypi
 vinopilot update --all
 vinopilot uninstall pop
-vinopilot steps search install    # print the shell script without running it
+vinopilot steps search install    # print the script without running it
 ```
 
-App names work with or without the `vino` prefix. `--via` accepts `release` (default), `source`, `pypi`, `crates`, `flatpak` (`vinoWhisper`, `vinoSearch`), and `deb` or `rpm` (`vinoAuthFace`). Exit codes: `0` ok, `1` failed, `2` usage error.
+You can leave the `vino` off app names. `--via` takes `release` (the default), `source`, `pypi`, `crates`, `flatpak` (vinoWhisper and vinoSearch), and `deb` or `rpm` (vinoAuthFace). Add `--json` for scripts ([format](docs/json-api.md)). It exits `0` when it worked, `1` when it failed and `2` when the command was wrong.
 
-Pass `--json` for machine-readable output (`list` and `check` print one JSON object; actions stream JSON lines). See [docs/json-api.md](docs/json-api.md).
+Prefer a terminal UI? `uv tool install vinopilot`, then run [`vinopilot-tui`](tui/README.md).
 
-For a terminal UI over `vinopilot --json`, install with `uv tool install vinopilot` and run `vinopilot-tui`. See [tui/README.md](tui/README.md).
+## Limits
 
-## Limitations
+- **Uninstalling deletes the app's downloaded models.** Your data and settings stay, and a clean source checkout goes to the trash.
+- **Apps you installed by hand may not be detected.**
+- **Installers run without asking questions.** Read what they do first with `vinopilot steps`.
 
-Uninstalling an app deletes its downloaded models while keeping user data and settings, and moves clean source checkouts to the trash. Manual install detection is best-effort, and installers run non-interactively. See [docs/how-it-works.md](docs/how-it-works.md#limits).
+[More on the limits](docs/how-it-works.md#limits).
 
-## Repository layout
+## Docs
 
-- `crates/core`: catalog, local detection, remote checks, and job runner
-- `crates/cli`: `vinopilot` CLI and `--json` API
-- `crates/gui`: `vinopilot-gui` desktop window
-- `tui/`: `vinopilot-tui` Python Textual frontend
-- `install.sh` & `packaging/`: release/source installer and `.deb`/`.rpm`/Flatpak builds
+[Installing](docs/install.md) · [How it works](docs/how-it-works.md) · [JSON output](docs/json-api.md) · [Terminal UI](tui/README.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) to contribute, or [vinopilot.ca](https://vinopilot.ca/) for the app suite.
+## License
+
+[MIT](LICENSE).
