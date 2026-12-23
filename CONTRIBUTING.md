@@ -1,5 +1,7 @@
 # Contributing
 
+## Useful reports
+
 Reports from machines with different setups are especially helpful, such as an existing app installation that `vinoPilot` detects incorrectly, or an install, update, or uninstall failure. Please attach the output of `vinopilot list --json` along with the installer log.
 
 ## Development setup
@@ -27,6 +29,7 @@ CI also builds the release tarball, `.deb`, `.rpm`, and Flatpak using the same s
 
 ## Guidelines
 
+- **Scope:** Keep each PR to one concern.
 - **Terminal UI (`tui/`):** Requires [uv](https://docs.astral.sh/uv/). Run `cd tui && uv sync` to create the environment, and `VINOPILOT_BIN=../target/debug/vinopilot uv run vinopilot-tui` to run against your local CLI build. Its test suite drives a mock `vinopilot`, so any `--json` schema change must also update `tui/tests/fake_vinopilot.py`.
 - **JSON contract:** `crates/cli/tests/cli.rs` pins the `--json` schema. Update it whenever the format changes and document the change in `CHANGELOG.md` and `docs/json-api.md`.
 - **GUI screenshots:** When changing the desktop window, regenerate the screenshots with `cargo test -p vinopilot-gui --test screenshots -- --ignored` (requires a GPU or `lavapipe`) and commit `docs/images`.
@@ -35,6 +38,18 @@ CI also builds the release tarball, `.deb`, `.rpm`, and Flatpak using the same s
 - **Commits:** Use Conventional Commits (`feat:`, `fix:`, `docs:`, etc.); `CHANGELOG.md` is generated with `git cliff`.
 - **CI actions:** Pin every GitHub Actions `uses:` reference to a full commit SHA with a version comment.
 - **Dependency advisories:** Include a written reason beside any advisory ignore in `deny.toml`.
+
+## LLM contributions
+
+LLM contributions are welcome. Please follow these practices:
+
+- **Keep changes small and specific.** One tightly scoped change per PR. Don't lump in multiple fixes unless they depend on each other.
+- **Own all your code.** Be ready to explain it, take feedback and make changes.
+- **Write simply.** PR descriptions and commit messages should be short and easy to understand. Technical details belong in self-documenting code.
+- **Say when you're unsure.** Open a draft PR, and an issue that references it if you want to discuss the approach. Proofs of concept are welcome, but don't expect a quick merge.
+- **Ask before introducing anything new.** New standards, architectures, languages and libraries need the maintainer's approval first. Open an issue to discuss them.
+- **Refactor safely.** Smaller refactors are welcome if they make the code cleaner and better structured (SOLID principles). Add tests that cover the current behaviour first.
+- **Always state your testing hardware and setup:** distro, desktop, CPU/NPU, and which app and install channel you tried. If you couldn't test something, say so.
 
 ## Adding a vinoPilot app
 
