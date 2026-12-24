@@ -173,7 +173,7 @@ fn pump(shared: Arc<Mutex<Shared>>, from: impl Read + Send + 'static, notify: No
         for line in BufReader::new(from).lines() {
             let Ok(line) = line else { break };
             let line = clean(&line);
-            let mut s = shared.lock().unwrap();
+            let mut s = shared.lock().unwrap_or_else(|e| e.into_inner());
             s.lines.push(line.clone());
             if s.lines.len() > KEEP {
                 let extra = s.lines.len() - KEEP;
@@ -207,20 +207,24 @@ impl Job {
         };
         std::thread::spawn(move || {
             let outcome = run(&shared, &steps, &env, &notify);
-            shared.lock().unwrap().outcome = Some(outcome);
+            shared.lock().unwrap_or_else(|e| e.into_inner()).outcome = Some(outcome);
             notify(None);
         });
         job
     }
 
     pub fn lines(&self) -> Vec<String> {
-        self.shared.lock().unwrap().lines.clone()
+        self.shared
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .lines
+            .clone()
     }
 
     pub fn outcome(&self) -> Outcome {
         self.shared
             .lock()
-            .unwrap()
+            .unwrap_or_else(|e| e.into_inner())
             .outcome
             .clone()
             .unwrap_or(Outcome::Running)
@@ -237,7 +241,7 @@ impl Job {
     }
 
     pub fn steps(&self) -> Steps {
-        let s = self.shared.lock().unwrap();
+        let s = self.shared.lock().unwrap_or_else(|e| e.into_inner());
         Steps {
             done: s.done,
             of: s.steps,
@@ -252,7 +256,7 @@ impl Job {
     /// Kills the running step and skips the rest. A pkexec step belongs to
     /// root and can't be killed from here; it stops after it ends.
     pub fn stop(&self) {
-        let mut s = self.shared.lock().unwrap();
+        let mut s = self.shared.lock().unwrap_or_else(|e| e.into_inner());
         s.stop = true;
         if let Some(child) = s.child.as_mut() {
             let _ = child.kill();
@@ -262,7 +266,7 @@ impl Job {
 
 fn run(shared: &Arc<Mutex<Shared>>, steps: &[Step], env: &Env, notify: &Notify) -> Outcome {
     for step in steps {
-        if shared.lock().unwrap().stop {
+        if shared.lock().unwrap_or_else(|e| e.into_inner()).stop {
             return Outcome::Stopped;
         }
         let mut child = match command(step, env).spawn() {
@@ -278,12 +282,12 @@ fn run(shared: &Arc<Mutex<Shared>>, steps: &[Step], env: &Env, notify: &Notify) 
         if let Some(err) = child.stderr.take() {
             pump(shared.clone(), err, notify.clone());
         }
-        let mut s = shared.lock().unwrap();
+        let mut s = shared.lock().unwrap_or_else(|e| e.into_inner());
         s.child = Some(child);
         s.step_started = Some(Instant::now());
         drop(s);
         let status = loop {
-            let mut s = shared.lock().unwrap();
+            let mut s = shared.lock().unwrap_or_else(|e| e.into_inner());
             let Some(child) = s.child.as_mut() else {
                 return Outcome::Failed("Process ended unexpectedly".into());
             };
@@ -299,7 +303,7 @@ fn run(shared: &Arc<Mutex<Shared>>, steps: &[Step], env: &Env, notify: &Notify) 
             std::thread::sleep(POLL);
         };
         std::thread::sleep(PUMP_DRAIN);
-        if shared.lock().unwrap().stop {
+        if shared.lock().unwrap_or_else(|e| e.into_inner()).stop {
             return Outcome::Stopped;
         }
         if !status.success() {
@@ -310,12 +314,16 @@ fn run(shared: &Arc<Mutex<Shared>>, steps: &[Step], env: &Env, notify: &Notify) 
             {
                 return Outcome::Failed("Password prompt was cancelled.".into());
             }
-            let lines = shared.lock().unwrap().lines.clone();
+            let lines = shared
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .lines
+                .clone();
             return Outcome::Failed(
                 failure_reason(&lines).unwrap_or_else(|| format!("exited with {status}")),
             );
         }
-        shared.lock().unwrap().done += 1;
+        shared.lock().unwrap_or_else(|e| e.into_inner()).done += 1;
     }
     Outcome::Done
 }

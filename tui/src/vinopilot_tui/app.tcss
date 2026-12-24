@@ -7,12 +7,22 @@
 
 #table {
     height: 1fr;
+    border: solid transparent;
+}
+
+#table:focus {
+    border: solid $accent;
 }
 
 #log {
     height: 12;
+    border: solid transparent;
     border-top: solid $primary;
     padding: 0 1;
+}
+
+#log:focus {
+    border: solid $accent;
 }
 
 ChooseScreen, ConfirmScreen, TextScreen, InputScreen, MissingScreen {

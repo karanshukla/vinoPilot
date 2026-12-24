@@ -72,6 +72,7 @@ pub struct Pilot {
     /// The window's buttons and edges are drawn here, not by the desktop
     /// (vino-ui's `window`).
     app_title_bar: bool,
+    text_scale: Option<f32>,
 }
 
 impl Pilot {
@@ -80,6 +81,7 @@ impl Pilot {
         let mut pilot = Pilot::with(Config::load(), HashMap::new(), HashMap::new());
         pilot.flatpak = std::env::current_exe().is_ok_and(|exe| in_flatpak(&exe));
         pilot.launcher = Some(Launcher::new());
+        pilot.follow_text_scale(ctx, theme::desktop_text_scale());
         pilot.rescan(ctx);
         pilot
     }
@@ -107,6 +109,14 @@ impl Pilot {
             copied: None,
             flatpak: false,
             app_title_bar: false,
+            text_scale: None,
+        }
+    }
+
+    fn follow_text_scale(&mut self, ctx: &egui::Context, scale: Option<f32>) {
+        if scale != self.text_scale {
+            self.text_scale = scale;
+            ctx.set_zoom_factor(scale.unwrap_or(1.0));
         }
     }
 
@@ -283,9 +293,40 @@ impl Pilot {
         }
     }
 
+    fn handle_shortcuts(&mut self, ctx: &egui::Context) {
+        if self.confirm.is_some()
+            && !ctx.text_edit_focused()
+            && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
+        {
+            self.confirm = None;
+        }
+        let (close_win, check_updates) = ctx.input(|i| {
+            let ctrl = i.modifiers.command && !i.modifiers.shift && !i.modifiers.alt;
+            let plain = !i.modifiers.command && !i.modifiers.shift && !i.modifiers.alt;
+            (
+                ctrl && (i.key_pressed(egui::Key::W) || i.key_pressed(egui::Key::Q)),
+                (ctrl && i.key_pressed(egui::Key::R)) || (plain && i.key_pressed(egui::Key::F5)),
+            )
+        });
+        if check_updates && self.checking.is_none() {
+            self.check(ctx);
+        }
+        if close_win {
+            if self.busy() {
+                self.close_refused = Some(ctx.input(|i| i.time));
+            } else {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+        }
+    }
+
     pub fn ui(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
+        ctx.accesskit_node_builder(egui::accesskit_root_id(), |node| {
+            node.set_label("vinoPilot");
+        });
         self.poll(&ctx);
+        self.handle_shortcuts(&ctx);
         self.refuse_close_while_busy(&ctx);
         let palette = theme::palette(&ctx);
         let content_rect = ctx.content_rect();
@@ -370,6 +411,7 @@ impl Pilot {
         let focused = ui.input(|input| input.focused);
         if focused && !self.focused {
             theme::follow_desktop(ui.ctx());
+            self.follow_text_scale(ui.ctx(), theme::desktop_text_scale());
         }
         self.focused = focused;
     }

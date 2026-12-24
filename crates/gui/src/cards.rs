@@ -73,12 +73,27 @@ impl Pilot {
             .filter(|id| self.matches_filter(*id))
             .collect();
         if apps.is_empty() && tools.is_empty() {
+            let unchecked_updates = self.filter == Filter::Updates && self.latest.is_empty();
             let message = match self.filter {
+                Filter::Updates if unchecked_updates => "Haven't checked for updates yet.",
                 Filter::Updates => "Everything is up to date.",
                 Filter::Installed => "Nothing installed yet.",
                 Filter::All => "No apps found.",
             };
+            let ctx = ui.ctx().clone();
             widgets::empty_state(ui, message, |ui| {
+                if unchecked_updates
+                    && self.checking.is_none()
+                    && ui
+                        .add(
+                            Button::secondary("Check for updates")
+                                .icon(Icon::Refresh)
+                                .small(),
+                        )
+                        .clicked()
+                {
+                    self.check(&ctx);
+                }
                 if ui.add(Button::ghost("Show all").small()).clicked() {
                     self.filter = Filter::All;
                 }
@@ -190,7 +205,9 @@ impl Pilot {
                 if let Some(action) = running_here {
                     ui.horizontal(|ui| {
                         widgets::spinner(ui);
-                        widgets::chip(ui, ChipKind::Neutral, &format!("{}…", action.verb()));
+                        let chip =
+                            widgets::chip(ui, ChipKind::Neutral, &format!("{}…", action.verb()));
+                        a11y::live(&chip);
                     });
                 } else {
                     ui.add_enabled_ui(!busy && !looking, |ui| {
