@@ -111,7 +111,8 @@ impl Pilot {
             update_all(ui, &mut self.queue, &mut self.batch);
         }
         if self.checking.is_some() {
-            widgets::chip(ui, ChipKind::Neutral, "Checking…");
+            let chip = widgets::chip(ui, ChipKind::Neutral, "Checking…");
+            vino_ui::a11y::live(&chip);
             widgets::spinner(ui);
         } else if ui
             .add(

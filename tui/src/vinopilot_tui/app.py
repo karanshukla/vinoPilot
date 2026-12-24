@@ -53,13 +53,37 @@ def tilde(path: str) -> str:
 
 
 def about(component: dict) -> Text:
-    """The blurb, or which copy runs when there are two."""
+    """The blurb, or which copy runs when there are two or a distro package."""
     shadowed = component.get("shadowed") or []
-    if not shadowed:
-        return Text(component.get("blurb", ""), style="dim")
-    copies = shadowed[0]
-    runs, hidden = tilde(copies["runs"]), tilde(copies["hidden"])
-    return Text(f"2 copies: using {runs} ({hidden} ignored)", style="yellow")
+    if shadowed:
+        copies = shadowed[0]
+        runs, hidden = tilde(copies["runs"]), tilde(copies["hidden"])
+        return Text(f"2 copies: using {runs} ({hidden} ignored)", style="yellow")
+    system = component.get("system_package")
+    if system:
+        kind = str(system.get("kind") or "system").upper()
+        remove = system.get("remove") or ""
+        return Text(f"{kind} package (remove: {remove})", style="yellow")
+    return Text(component.get("blurb", ""), style="dim")
+
+
+def uninstall_detail(component: dict, channel: str) -> str:
+    """What uninstalling this component removes and keeps, for ConfirmScreen."""
+    if note := component.get("uninstall_note"):
+        return str(note)
+    if channel == "flatpak":
+        detail = "Removes the Flatpak app and downloaded models. Keeps your data in ~/.var/app/."
+    elif channel == "source" and (checkout := component.get("checkout")):
+        path = tilde(str(checkout.get("path", "")))
+        detail = (
+            "Removes the app and downloaded models. "
+            f"Keeps your data, settings, and source checkout ({path})."
+        )
+    else:
+        detail = "Removes the app and downloaded models. Keeps your data and settings."
+    if component.get("needs_root"):
+        detail += " May prompt for your password."
+    return detail
 
 
 class ChooseScreen(ModalScreen[str | None]):
@@ -142,6 +166,10 @@ class TextScreen(ModalScreen[None]):
             yield Label(self.title_text, classes="title")
             with VerticalScroll():
                 yield Static(Text(self.text))
+            yield Label("↑/↓ scroll · Esc/q close", classes="hint")
+
+    def on_mount(self) -> None:
+        self.query_one(VerticalScroll).focus()
 
 
 class InputScreen(ModalScreen[str | None]):
@@ -181,6 +209,9 @@ class MissingScreen(ModalScreen[bool]):
                 yield Button("Install", id="install", variant="primary")
                 yield Button("Quit", id="quit")
             yield RichLog(id="missing-log", markup=False, highlight=False, wrap=True)
+
+    def on_mount(self) -> None:
+        self.query_one("#install", Button).focus()
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         if event.button.id == "quit":
@@ -445,6 +476,7 @@ class PilotApp(App[None]):
         self.push_screen(
             ConfirmScreen(
                 f"Uninstall {component['name']} ({via})?",
+                uninstall_detail(component, installed["channel"]),
                 confirm_label="Uninstall",
             ),
             lambda yes: yes and self.run_job(self.pilot.uninstall(component["id"])),
@@ -510,8 +542,23 @@ class PilotApp(App[None]):
 
     def action_quit(self) -> None:
         if self.job is not None:
-            self.job.stop()
+            self.push_screen(
+                ConfirmScreen(
+                    f"Stop {self.job.label} and quit?",
+                    "Leaving mid-job can leave an install half finished.",
+                    confirm_label="Stop and quit",
+                    cancel_label="Keep running",
+                ),
+                self._finish_quit,
+            )
+            return
         self.exit()
+
+    def _finish_quit(self, yes: bool | None) -> None:
+        if yes:
+            if self.job is not None:
+                self.job.stop()
+            self.exit()
 
     @work(thread=True, exclusive=True, group="job")
     def run_job(self, job: Job) -> None:
