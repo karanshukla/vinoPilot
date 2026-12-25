@@ -338,6 +338,25 @@ fn steps_prints_the_script_without_running_it() {
 }
 
 #[test]
+fn no_gui_reaches_the_installer_and_is_refused_where_it_means_nothing() {
+    let home = Home::new("no-gui");
+    let out = home.run(&["steps", "search", "install", "--no-gui"]);
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(text.contains("release_run install.sh --no-gui"), "{text}");
+    for refused in [
+        ["update", "search", "--no-gui"].as_slice(),
+        ["uninstall", "search", "--no-gui", "--yes"].as_slice(),
+        ["steps", "search", "update", "--no-gui"].as_slice(),
+        ["install", "whisper", "--via", "flatpak", "--no-gui"].as_slice(),
+        ["install", "vinouserinterface", "--no-gui"].as_slice(),
+    ] {
+        let out = home.run(refused);
+        assert_eq!(out.status.code(), Some(2), "{refused:?}");
+        assert!(stderr(&out).contains("--no-gui"), "{}", stderr(&out));
+    }
+}
+
+#[test]
 fn config_json_is_the_source_root_that_list_uses() {
     let home = Home::new("config");
     let set = home.run(&["config", "source_root", "~/code"]);

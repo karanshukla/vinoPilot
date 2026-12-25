@@ -16,7 +16,7 @@ Installs `vinopilot` and `vinopilot-gui` into `~/.local/bin`:
 curl -fsSL https://github.com/karanshukla/vinopilot/releases/latest/download/install.sh | bash
 ```
 
-- `| bash -s -- --no-gui` — install the CLI only
+- `| bash -s -- --no-gui` — install the CLI only. Upgrades keep it that way; `vinopilot-upgrade --gui` adds the window
 - `| bash -s -- --uninstall` — uninstall `vinoPilot`
 
 ### crates.io or source checkout

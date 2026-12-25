@@ -56,12 +56,13 @@ Open **vinoPilot** from your app menu, or use the terminal:
 vinopilot list                    # what's installed (offline)
 vinopilot check                   # look for updates (online)
 vinopilot install whisper --via pypi
+vinopilot install search --no-gui # only the terminal commands
 vinopilot update --all
 vinopilot uninstall pop
 vinopilot steps search install    # print the script without running it
 ```
 
-You can leave the `vino` off app names. `--via` takes `release` (the default), `source`, `pypi`, `crates`, `flatpak` (vinoWhisper and vinoSearch), and `deb` or `rpm` (vinoAuthFace). Add `--json` for scripts ([format](docs/json-api.md)). It exits `0` when it worked, `1` when it failed and `2` when the command was wrong.
+You can leave the `vino` off app names. `--via` takes `release` (the default), `source`, `pypi`, `crates`, `flatpak` (vinoWhisper and vinoSearch), and `deb` or `rpm` (vinoAuthFace). Add `--no-gui` to an install for the terminal commands alone, with no window or tray. Add `--json` for scripts ([format](docs/json-api.md)). It exits `0` when it worked, `1` when it failed and `2` when the command was wrong.
 
 Prefer a terminal UI? `uv tool install vinopilot`, then run [`vinopilot-tui`](tui/README.md).
 

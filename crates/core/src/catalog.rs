@@ -13,7 +13,7 @@ mod steps;
 mod tests;
 
 use scripts::PRELUDE;
-pub use steps::steps;
+pub use steps::{steps, steps_without_gui};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Id {

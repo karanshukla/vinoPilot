@@ -63,6 +63,39 @@ fn every_script_matches_the_snapshot() {
 }
 
 #[test]
+fn an_install_without_the_gui_says_so_to_every_installer() {
+    let only_a_command = [
+        (Id::Ovfetch, Channel::Release),
+        (Id::Ovfetch, Channel::Source),
+        (Id::Ovfetch, Channel::Package),
+        (Id::App(App::Speak), Channel::Package),
+        (Id::App(App::Speak), Channel::Source),
+        (Id::App(App::Pilot), Channel::Package),
+    ];
+    for id in Id::ALL {
+        for channel in EVERY_CHANNEL {
+            let without = steps_without_gui(id, channel);
+            let packaged = matches!(channel, Channel::Deb | Channel::Rpm | Channel::Flatpak);
+            if packaged || id == Id::Ui || steps(id, channel, Action::Install).is_empty() {
+                assert!(without.is_empty(), "{} {channel:?}", id.name());
+                continue;
+            }
+            let script: String = without
+                .iter()
+                .map(|step| step.script.strip_prefix(PRELUDE).unwrap())
+                .collect();
+            assert_eq!(
+                script.contains("--no-gui"),
+                !only_a_command.contains(&(id, channel)),
+                "{} {channel:?}: {script}",
+                id.name()
+            );
+            assert!(!script.contains(" --gui"), "{} {channel:?}", id.name());
+        }
+    }
+}
+
+#[test]
 fn every_offered_channel_can_install_update_and_uninstall() {
     for id in Id::ALL {
         for channel in id.channels() {
@@ -714,8 +747,10 @@ fn every_script_parses() {
     assert!(bash.status.success());
     for id in Id::ALL {
         for channel in channels(id) {
-            for action in ACTIONS {
-                for step in steps(id, channel, action) {
+            let without_gui = (Action::Install, steps_without_gui(id, channel));
+            let all = ACTIONS.map(|action| (action, steps(id, channel, action)));
+            for (action, steps) in all.into_iter().chain([without_gui]) {
+                for step in steps {
                     let out = std::process::Command::new("bash")
                         .args(["-n", "-c", &step.script])
                         .output()

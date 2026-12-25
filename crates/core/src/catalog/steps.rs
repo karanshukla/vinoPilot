@@ -37,6 +37,69 @@ pub fn steps(id: Id, channel: Channel, action: Action) -> Vec<Step> {
     steps
 }
 
+/// The steps to install `id` with its commands alone: no window, tray or menu
+/// entry. Updates keep it that way. Empty where `channel` has no such
+/// install: a distro package or Flatpak holds what it holds (pinned by
+/// `catalog::tests::an_install_without_the_gui_says_so_to_every_installer`).
+pub fn steps_without_gui(id: Id, channel: Channel) -> Vec<Step> {
+    let mut steps = match (id, channel) {
+        (_, Flatpak | Deb | Rpm) | (Id::Ui, _) => return no_such_way_in(),
+        // Nothing but a command either way.
+        (Id::Ovfetch, _) | (Id::App(App::Speak), Package) => {
+            return steps(id, channel, Install);
+        }
+        (Id::App(App::Whisper), Release) => as_user("release_run install.sh --no-gui --yes"),
+        (Id::App(App::Whisper), Source) => {
+            as_user(r#"checkout; "$CHECKOUT/scripts/install.sh" --yes --no-gui </dev/null"#)
+        }
+        (Id::App(App::Whisper), Package) => as_user(
+            r#"need_uv; uv tool install --force vinowhisper; rm -f "$BIN/vinowhisper-upgrade"; "$BIN/vinowhisper-setup" --no-gui --yes </dev/null"#,
+        ),
+        (Id::App(App::Speak), Source) => {
+            as_user(&format!("checkout\n{SPEAK_SOURCE}{SPEAK_WINDOW_REMOVED}"))
+        }
+        (Id::App(App::Pop), Release) => as_user("release_run get.sh --no-gui"),
+        (Id::App(App::Pop), Source) => {
+            as_user(r#"checkout; bash "$CHECKOUT/install.sh" --no-gui </dev/null"#)
+        }
+        (Id::App(App::AuthFace), Release) => as_root("release_run install.sh --no-gui"),
+        (Id::App(App::AuthFace), Source) => vec![
+            Step::user("checkout"),
+            Step::root(r#"cd "$(source_dir)"; bash ./deploy.sh --no-gui </dev/null"#),
+        ],
+        (Id::App(App::Pilot), Release) => {
+            as_user("release_run install.sh --no-gui; drop_cargo_copies vinopilot vinopilot-gui")
+        }
+        (Id::App(App::Pilot), Source) => as_user(
+            r#"checkout; need_cargo; bash "$CHECKOUT/install.sh" --no-gui </dev/null; drop_cargo_copies vinopilot vinopilot-gui"#,
+        ),
+        (Id::App(App::Pilot), Package) => as_user(
+            r#"need_cargo; cargo install --locked --force vinopilot
+rm -f "$BIN/vinopilot" "$BIN/vinopilot-gui" "$BIN/vinopilot-upgrade"
+if [ -x "$HOME/.cargo/bin/vinopilot-gui" ]; then "$HOME/.cargo/bin/vinopilot-gui" --uninstall-desktop || true; cargo uninstall vinopilot-gui; fi"#,
+        ),
+        (Id::App(App::Search | App::Watch | App::OpenEffects | App::Speak), Release) => {
+            as_user("release_run install.sh --no-gui")
+        }
+        (Id::App(App::Search | App::OpenEffects), Source) => {
+            as_user(r#"checkout; need_cargo; "$CHECKOUT/scripts/install.sh" --no-gui </dev/null"#)
+        }
+        (Id::App(App::Watch), Source) => {
+            as_user(r#"checkout; need_cargo; sh "$CHECKOUT/install.sh" --no-gui </dev/null"#)
+        }
+        (
+            Id::App(App::Pop | App::Search | App::Watch | App::OpenEffects | App::AuthFace),
+            Package,
+        ) => {
+            return no_such_way_in();
+        }
+    };
+    if channel == Source {
+        steps.push(Step::user("checkout_done"));
+    }
+    steps
+}
+
 /// A Flatpak is matched before the apps' own tables, whose `(_, Uninstall)`
 /// arms uninstall from the home (pinned by
 /// `catalog::tests::a_flatpak_installs_and_uninstalls_its_app_id_in_one_step`).
@@ -119,9 +182,13 @@ fn whisper(channel: Channel, action: Action) -> Vec<Step> {
             "vinowhisper",
             RunWith::Shebang,
         )),
-        (Source, Install | Update) => {
+        (Source, Install) => {
             as_user(r#"checkout; "$CHECKOUT/scripts/install.sh" --yes --gui </dev/null"#)
         }
+        // Always one of the two: with neither, `--yes` agrees to the overlay.
+        (Source, Update) => as_user(
+            r#"checkout; gui=--no-gui; if [ -x "$BIN/vinowhisper-tray" ]; then gui=--gui; fi; "$CHECKOUT/scripts/install.sh" --yes "$gui" </dev/null"#,
+        ),
         (Package, Install) => as_user(
             r#"need_uv; uv tool install --force vinowhisper; rm -f "$BIN/vinowhisper-upgrade"; "$BIN/vinowhisper-setup" --gui --yes </dev/null"#,
         ),
@@ -141,7 +208,8 @@ fn speak(channel: Channel, action: Action) -> Vec<Step> {
             "vinospeak",
             RunWith::Shebang,
         )),
-        (Source, Install | Update) => as_user(&format!("checkout\n{SPEAK_SOURCE}")),
+        (Source, Install) => as_user(&format!("checkout\n{SPEAK_SOURCE}{SPEAK_WINDOW}")),
+        (Source, Update) => as_user(&format!("checkout\n{SPEAK_SOURCE}{SPEAK_WINDOW_KEPT}")),
         (Package, Install) => as_user(
             r#"need_uv; uv tool install --force --python 3.14 vinospeak; rm -f "$BIN/vinospeak-upgrade""#,
         ),
@@ -303,10 +371,16 @@ fn pilot(channel: Channel, action: Action) -> Vec<Step> {
         (Source, Uninstall) => as_user(
             r#"bash "$CHECKOUT/install.sh" --uninstall </dev/null; drop_cargo_copies vinopilot vinopilot-gui"#,
         ),
-        (Package, Install | Update) => as_user(
+        (Package, Install) => as_user(
             r#"need_cargo; cargo install --locked --force vinopilot vinopilot-gui
 rm -f "$BIN/vinopilot" "$BIN/vinopilot-gui" "$BIN/vinopilot-upgrade"
 "$HOME/.cargo/bin/vinopilot-gui" --install-desktop"#,
+        ),
+        (Package, Update) => as_user(
+            r#"need_cargo; gui=""; if [ -x "$HOME/.cargo/bin/vinopilot-gui" ]; then gui=vinopilot-gui; fi
+cargo install --locked --force vinopilot $gui
+rm -f "$BIN/vinopilot" "$BIN/vinopilot-gui" "$BIN/vinopilot-upgrade"
+if [ -n "$gui" ]; then "$HOME/.cargo/bin/vinopilot-gui" --install-desktop; fi"#,
         ),
         (Package, Uninstall) => as_user(
             "need_cargo; vinopilot-gui --uninstall-desktop || true; for c in vinopilot vinopilot-gui; do cargo uninstall \"$c\" || true; done",
