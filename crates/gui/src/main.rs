@@ -32,7 +32,8 @@ fn main() -> vino_ui::eframe::Result {
         }
         _ => {}
     }
-    let app_title_bar = vino_ui::window::app_title_bar();
+    let config = vinopilot_core::Config::load();
+    let app_title_bar = vino_ui::window::app_title_bar_unless(config.system_title_bar);
     let options = vino_ui::eframe::NativeOptions {
         viewport: vino_ui::window::viewport(
             egui::ViewportBuilder::default()
@@ -49,6 +50,7 @@ fn main() -> vino_ui::eframe::Result {
         options,
         Box::new(|cc| {
             theme::install(&cc.egui_ctx);
+            theme::use_system_colours(&cc.egui_ctx, config.system_colors);
             Ok(Box::new(
                 Pilot::new(&cc.egui_ctx).with_app_title_bar(app_title_bar),
             ))

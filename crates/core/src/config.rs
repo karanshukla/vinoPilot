@@ -1,5 +1,5 @@
-//! The one setting: where source checkouts go. Shared by the CLI and the
-//! window, in `~/.config/vinopilot/config`, one `key = value` per line.
+//! Where source checkouts go, and whether the window uses the desktop's title
+//! bar and colours. Shared by the CLI and the window, in `~/.config/vinopilot/config`, one `key = value` per line.
 
 use std::path::{Path, PathBuf};
 
@@ -8,6 +8,10 @@ use crate::detect::Paths;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Config {
     pub source_root: PathBuf,
+    /// The desktop's title bar on the window instead of its own.
+    pub system_title_bar: bool,
+    /// The desktop's colours in the window instead of vinoPilot's.
+    pub system_colors: bool,
 }
 
 pub fn home() -> PathBuf {
@@ -42,14 +46,19 @@ pub fn expand(text: &str, home: &Path) -> PathBuf {
 pub fn parse(text: &str, home: &Path) -> Config {
     let mut config = Config {
         source_root: default_source_root(home),
+        system_title_bar: false,
+        system_colors: false,
     };
     for line in text.lines() {
         let Some((key, value)) = line.split_once('=') else {
             continue;
         };
         let value = value.trim().trim_matches('"');
-        if key.trim() == "source_root" && !value.is_empty() {
-            config.source_root = expand(value, home);
+        match key.trim() {
+            "source_root" if !value.is_empty() => config.source_root = expand(value, home),
+            "system_title_bar" => config.system_title_bar = value == "true",
+            "system_colors" => config.system_colors = value == "true",
+            _ => {}
         }
     }
     config
@@ -66,9 +75,15 @@ impl Config {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir)?;
         }
-        std::fs::write(
-            path,
-            format!("source_root = {}\n", self.source_root.display()),
+        std::fs::write(path, self.text())
+    }
+
+    fn text(&self) -> String {
+        format!(
+            "source_root = {}\nsystem_title_bar = {}\nsystem_colors = {}\n",
+            self.source_root.display(),
+            self.system_title_bar,
+            self.system_colors
         )
     }
 
@@ -97,5 +112,16 @@ mod tests {
             parse("# nothing\n", home).source_root,
             default_source_root(home)
         );
+    }
+
+    #[test]
+    fn the_system_title_bar_and_colors_are_off_until_saved_on() {
+        let home = Path::new("/home/k");
+        let mut config = parse("source_root = /srv/code\n", home);
+        assert!(!config.system_title_bar && !config.system_colors);
+        config.system_title_bar = true;
+        assert_eq!(parse(&config.text(), home), config);
+        config.system_colors = true;
+        assert_eq!(parse(&config.text(), home), config);
     }
 }

@@ -1,4 +1,5 @@
-//! The settings popover in the header: where source checkouts go.
+//! The settings popover in the header: where source checkouts go, and whose
+//! title bar and colours the window has.
 
 use vino_ui::eframe::egui::{self, RichText};
 use vino_ui::{Button, theme, widgets};
@@ -54,10 +55,23 @@ impl Pilot {
         });
         if apply {
             self.config.source_root = wanted;
-            if let Err(e) = self.config.save() {
-                eprintln!("vinopilot: couldn't save the config: {e}");
-            }
+            self.save_config();
             self.rescan(&ctx);
+        }
+        let title_bar = vino_ui::window::title_bar_row(
+            ui,
+            &mut self.config.system_title_bar,
+            &mut self.app_title_bar,
+        );
+        let colors = vino_ui::window::system_colours_row(ui, &mut self.config.system_colors);
+        if title_bar || colors {
+            self.save_config();
+        }
+    }
+
+    fn save_config(&self) {
+        if let Err(e) = self.config.save() {
+            eprintln!("vinopilot: couldn't save the config: {e}");
         }
     }
 }
