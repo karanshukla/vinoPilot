@@ -700,7 +700,7 @@ echo "Removed vinoWhisper and its models. Your transcripts, sessions and setting
 trash_checkout
 ### vinowhisper Package Install
 --- user
-need_uv; uv tool install --force vinowhisper; rm -f "$BIN/vinowhisper-upgrade"; "$BIN/vinowhisper-setup" --gui --yes </dev/null
+need_uv; uv tool install --force vinowhisper; rm -f "$BIN/vinowhisper-upgrade"; "$BIN/vinowhisper-setup" --gui --yes </dev/null; "$BIN/vinowhisper-setup" --yes </dev/null
 ### vinowhisper Package Update
 --- user
 need_uv; uv tool upgrade vinowhisper; systemctl --user try-restart vinowhisper-server.service 2>/dev/null || true

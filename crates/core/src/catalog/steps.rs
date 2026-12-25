@@ -184,7 +184,7 @@ fn whisper(channel: Channel, action: Action) -> Vec<Step> {
             r#"checkout; gui=--no-gui; if [ -x "$BIN/vinowhisper-tray" ]; then gui=--gui; fi; "$CHECKOUT/scripts/install.sh" --yes "$gui" </dev/null"#,
         ),
         (Package, Install) => as_user(
-            r#"need_uv; uv tool install --force vinowhisper; rm -f "$BIN/vinowhisper-upgrade"; "$BIN/vinowhisper-setup" --gui --yes </dev/null"#,
+            r#"need_uv; uv tool install --force vinowhisper; rm -f "$BIN/vinowhisper-upgrade"; "$BIN/vinowhisper-setup" --gui --yes </dev/null; "$BIN/vinowhisper-setup" --yes </dev/null"#,
         ),
         (Package, Update) => as_user(
             "need_uv; uv tool upgrade vinowhisper; systemctl --user try-restart vinowhisper-server.service 2>/dev/null || true",
