@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - The window's Settings has a System title bar switch, off by default, for the desktop's title bar and window buttons.
+- Beside it, System colors takes the desktop's own: KDE's whole color scheme, or the accent color on other desktops. Off by default, and kept readable whatever the scheme.
 
 ### Changed
 

@@ -499,6 +499,7 @@ mod tests {
         let config = Config {
             source_root: "/nowhere".into(),
             system_title_bar: false,
+            system_colors: false,
         };
         Pilot::with(config, local, latest)
     }
@@ -523,6 +524,7 @@ mod tests {
                 &Config {
                     source_root: "/nowhere".into(),
                     system_title_bar: false,
+                    system_colors: false,
                 }
                 .paths(),
             ),

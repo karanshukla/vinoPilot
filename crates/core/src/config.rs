@@ -1,5 +1,5 @@
 //! Where source checkouts go, and whether the window uses the desktop's title
-//! bar. Shared by the CLI and the window, in `~/.config/vinopilot/config`, one `key = value` per line.
+//! bar and colours. Shared by the CLI and the window, in `~/.config/vinopilot/config`, one `key = value` per line.
 
 use std::path::{Path, PathBuf};
 
@@ -10,6 +10,8 @@ pub struct Config {
     pub source_root: PathBuf,
     /// The desktop's title bar on the window instead of its own.
     pub system_title_bar: bool,
+    /// The desktop's colours in the window instead of vinoPilot's.
+    pub system_colors: bool,
 }
 
 pub fn home() -> PathBuf {
@@ -45,6 +47,7 @@ pub fn parse(text: &str, home: &Path) -> Config {
     let mut config = Config {
         source_root: default_source_root(home),
         system_title_bar: false,
+        system_colors: false,
     };
     for line in text.lines() {
         let Some((key, value)) = line.split_once('=') else {
@@ -54,6 +57,7 @@ pub fn parse(text: &str, home: &Path) -> Config {
         match key.trim() {
             "source_root" if !value.is_empty() => config.source_root = expand(value, home),
             "system_title_bar" => config.system_title_bar = value == "true",
+            "system_colors" => config.system_colors = value == "true",
             _ => {}
         }
     }
@@ -76,9 +80,10 @@ impl Config {
 
     fn text(&self) -> String {
         format!(
-            "source_root = {}\nsystem_title_bar = {}\n",
+            "source_root = {}\nsystem_title_bar = {}\nsystem_colors = {}\n",
             self.source_root.display(),
-            self.system_title_bar
+            self.system_title_bar,
+            self.system_colors
         )
     }
 
@@ -110,11 +115,13 @@ mod tests {
     }
 
     #[test]
-    fn the_system_title_bar_is_off_until_saved_on() {
+    fn the_system_title_bar_and_colors_are_off_until_saved_on() {
         let home = Path::new("/home/k");
         let mut config = parse("source_root = /srv/code\n", home);
-        assert!(!config.system_title_bar);
+        assert!(!config.system_title_bar && !config.system_colors);
         config.system_title_bar = true;
+        assert_eq!(parse(&config.text(), home), config);
+        config.system_colors = true;
         assert_eq!(parse(&config.text(), home), config);
     }
 }

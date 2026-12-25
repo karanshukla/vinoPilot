@@ -163,6 +163,7 @@ fn demo() -> Pilot {
     let config = Config {
         source_root: root,
         system_title_bar: false,
+        system_colors: false,
     };
     Pilot::with(config, local, latest)
 }
