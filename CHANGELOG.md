@@ -5,7 +5,7 @@ All notable changes to vinoPilot are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.10.0] - 2026-12-25
 
 ### Added
 
@@ -17,7 +17,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Each app has its own rounded card, and cards in a row are the same height.
-- The desktop app uses `vino-user-interface` 0.8.0: Material 3 Expressive shapes and spring motion.
+- The desktop app uses `vino-user-interface` 0.8.5: Material 3 Expressive shapes and spring motion.
+
+### Fixed
+
+- Improved accessibility, desktop text scaling, TUI parity, and mutex safety.
+- `install.sh --help` prints help when piped into bash, and the app icon matches the size of the other vino apps.
 
 ## [0.9.2] - 2026-12-10
 

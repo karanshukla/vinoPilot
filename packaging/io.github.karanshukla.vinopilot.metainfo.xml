@@ -64,6 +64,16 @@
   </provides>
   <!-- Newest first. release.yml checks the tag has its line here. -->
   <releases>
+    <release version="0.10.0" date="2026-12-25">
+      <description>
+        <ul>
+          <li>Each app has its own rounded card using vino-user-interface 0.8.5</li>
+          <li>System title bar and System colors settings</li>
+          <li>CLI-only installs with vinopilot install APP --no-gui</li>
+          <li>Accessibility, desktop text scaling, and TUI parity improvements</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.9.2" date="2026-12-10">
       <description>
         <ul>
