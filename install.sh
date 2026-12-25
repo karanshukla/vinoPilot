@@ -3,15 +3,7 @@
 #
 #   curl -fsSL https://github.com/karanshukla/vinopilot/releases/latest/download/install.sh | bash
 #
-# Options go after `bash -s --`, e.g. `| bash -s -- --no-gui`:
-#
-#   vN.N.N       that release instead of the newest (or VINO_UPDATE_TAG=vN.N.N)
-#   --no-gui     only the `vinopilot` command, no window or app menu entry
-#   --gui        add the window to an install that left it out
-#   --uninstall  remove what this put in ~/.local
-#
-# With neither --gui nor --no-gui, an upgrade keeps what is installed and a
-# new install gets the window.
+# Options go after `bash -s --`, e.g. `| bash -s -- --no-gui`; --help lists them.
 #
 # It downloads the release's SHA256SUMS and tarball, and refuses the tarball
 # unless it's listed there exactly once and matches. Then it puts vinopilot
@@ -36,6 +28,26 @@ WORK=""
 cleanup() { [ -z "$WORK" ] || rm -rf "$WORK"; }
 trap cleanup EXIT
 
+# Not read from the header above: piped into bash, $0 is the shell.
+usage() {
+    cat <<'EOF'
+Usage: vinopilot-upgrade [OPTIONS]
+       curl -fsSL https://github.com/karanshukla/vinopilot/releases/latest/download/install.sh | bash -s -- [OPTIONS]
+
+Installs or upgrades vinoPilot from a GitHub release, for this user.
+
+  vN.N.N       that release instead of the newest (or VINO_UPDATE_TAG=vN.N.N)
+  --no-gui     only the `vinopilot` command, no window or app menu entry
+  --gui        add the window to an install that left it out
+               With neither, a new install gets the window and an upgrade
+               keeps what's there.
+  --uninstall  remove what this put in ~/.local
+  -h, --help   print this and change nothing
+
+From a checkout, ./install.sh builds with cargo instead.
+EOF
+}
+
 main() {
     local tag="${VINO_UPDATE_TAG:-}" gui="" uninstall=0 arg
     for arg in "$@"; do
@@ -44,7 +56,7 @@ main() {
             --gui) gui=1 ;;
             --no-gui) gui=0 ;;
             --uninstall) uninstall=1 ;;
-            -h|--help) sed -n '2,24p' "${BASH_SOURCE[0]:-$0}" 2>/dev/null | sed 's/^# \{0,1\}//'; exit 0 ;;
+            -h|--help) usage; exit 0 ;;
             *) fail "Unknown option '$arg' (try --help)" ;;
         esac
     done

@@ -31,6 +31,17 @@ run() {
 
 home="$tmp/home"
 mkdir -p "$home"
+for flag in --help -h; do
+    piped="$(run "$home" --uninstall "$flag")" || die "$flag, piped"
+    file="$(HOME="$home" bash "$root/install.sh" "$flag")" || die "$flag, from the file"
+    [ "$piped" = "$file" ] || die "$flag prints something else when piped"
+    for option in vN.N.N --gui --no-gui --uninstall --help; do
+        [[ "$piped" = *"$option"* ]] || die "$flag doesn't list $option"
+    done
+done
+[ -z "$(ls -A "$home")" ] || die "--help changed something"
+pass "--help lists the options and changes nothing, piped or not"
+
 run "$home" >/dev/null || die "install from the release"
 for f in .local/bin/vinopilot .local/bin/vinopilot-gui .local/bin/vinopilot-upgrade \
     .local/share/applications/io.github.karanshukla.vinopilot.desktop \
