@@ -70,5 +70,5 @@ Without a terminal, `uninstall` requires `--yes` or exits with status `2` (pinne
 
 ## Other commands
 
-- `vinopilot steps APP ACTION [--via METHOD]`: prints the shell script without running it (pinned by `crates/cli/tests/cli.rs::steps_prints_the_script_without_running_it`).
+- `vinopilot steps APP ACTION [--via METHOD] [--no-gui]`: prints the shell script without running it (pinned by `crates/cli/tests/cli.rs::steps_prints_the_script_without_running_it`).
 - `vinopilot config --json`: prints `{"source_root": "..."}`. `vinopilot config source_root DIR` updates `~/.config/vinopilot/config` (pinned by `crates/cli/tests/cli.rs::config_json_is_the_source_root_that_list_uses`).

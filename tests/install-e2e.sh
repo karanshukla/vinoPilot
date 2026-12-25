@@ -57,6 +57,12 @@ mkdir -p "$home2"
 run "$home2" --no-gui >/dev/null || die "--no-gui"
 { [ -x "$home2/.local/bin/vinopilot" ] && [ ! -e "$home2/.local/bin/vinopilot-gui" ]; } || die "--no-gui installed the window"
 pass "--no-gui installs only the command"
+run "$home2" >/dev/null || die "upgrade of a --no-gui install"
+[ ! -e "$home2/.local/bin/vinopilot-gui" ] || die "an upgrade of a --no-gui install added the window"
+pass "an upgrade keeps --no-gui"
+run "$home2" --gui >/dev/null || die "--gui"
+[ -x "$home2/.local/bin/vinopilot-gui" ] || die "--gui added no window"
+pass "--gui adds the window"
 
 # A swapped tarball: the sums no longer match.
 echo tampered >> "$release/vinopilot-x86_64-linux.tar.gz"

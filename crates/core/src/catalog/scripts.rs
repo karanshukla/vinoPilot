@@ -177,7 +177,20 @@ cd "$CHECKOUT"
 uv export --locked --no-dev --no-emit-project --no-hashes -o constraints.txt
 uv tool install --force --constraints constraints.txt .
 rm -f constraints.txt "$BIN/vinospeak-upgrade"
-if command -v cargo >/dev/null; then gui/install.sh </dev/null; else echo "no cargo: skipped the window"; fi
+"#;
+
+/// Follows `SPEAK_SOURCE` in an install.
+pub(super) const SPEAK_WINDOW: &str = r#"if command -v cargo >/dev/null; then gui/install.sh </dev/null; else echo "no cargo: skipped the window"; fi
+"#;
+
+/// Follows it in an update: the window only where there is one.
+pub(super) const SPEAK_WINDOW_KEPT: &str = r#"if [ ! -e "$BIN/vinospeak-gui" ] && [ ! -e "$HOME/.cargo/bin/vinospeak-gui" ]; then echo "no window installed: left it out"
+elif command -v cargo >/dev/null; then gui/install.sh </dev/null; else echo "no cargo: skipped the window"; fi
+"#;
+
+/// Follows it in an install with no GUI.
+pub(super) const SPEAK_WINDOW_REMOVED: &str = r#"gui/install.sh --uninstall </dev/null
+rm -f "$BIN/vinospeak-gui"
 "#;
 
 pub(super) const SPEAK_UNINSTALL: &str = r#"if [ -x "$BIN/vinospeak-upgrade" ]; then

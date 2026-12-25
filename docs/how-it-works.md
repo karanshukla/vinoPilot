@@ -46,6 +46,7 @@ Home installs (and `/usr/local` for `vinoAuthFace`) take precedence over `.deb`/
 - Detection for manually installed apps is best-effort: a binary in `~/.local/bin` with no `-upgrade` script, `uv` receipt, or Cargo record is reported as a source install.
 - A binary reporting version `dev` is always treated as a source build regardless of adjacent markers and is not offered release updates. `cargo install vinopilot` from crates.io counts as a release.
 - Installers run without a terminal using non-interactive defaults (`vinoWhisper` and `vinoSpeak` run with `--gui`).
+- `vinopilot install APP --no-gui` passes `--no-gui` to the app's installer, which then installs its commands alone. Updates keep whatever is installed, and `<app>-upgrade --gui` adds the rest to a release install. Distro packages, Flatpaks and vinoPop have no such install, so it is refused there (pinned by `catalog::tests::an_install_without_the_gui_says_so_to_every_installer`).
 
 ## The steps
 

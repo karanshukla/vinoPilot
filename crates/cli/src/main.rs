@@ -25,9 +25,11 @@ Commands:
   install <app> [--via WAY]  install an app; WAY is release (default), source,
                              pypi, crates, flatpak (vinowhisper, vinosearch), or
                              deb / rpm (vinoauthface)
+          [--no-gui]         only its commands: no window or tray, and updates
+                             keep it that way
   update <app>... | --all    update installed apps
   uninstall <app> [--yes]    uninstall an app
-  steps <app> <install|update|uninstall> [--via WAY]
+  steps <app> <install|update|uninstall> [--via WAY] [--no-gui]
                              print an action's shell script without running it
   config [source_root [DIR]] show or set source checkout directory
 
@@ -42,6 +44,7 @@ struct Args {
     json: bool,
     yes: bool,
     all: bool,
+    no_gui: bool,
     via: Option<Channel>,
     source_root: Option<PathBuf>,
     rest: Vec<String>,
@@ -54,6 +57,7 @@ fn parse_args(raw: impl Iterator<Item = String>) -> Result<Args, String> {
         json: false,
         yes: false,
         all: false,
+        no_gui: false,
         via: None,
         source_root: None,
         rest: Vec::new(),
@@ -64,6 +68,7 @@ fn parse_args(raw: impl Iterator<Item = String>) -> Result<Args, String> {
             Long("json") => args.json = true,
             Long("yes") | Short('y') => args.yes = true,
             Long("all") => args.all = true,
+            Long("no-gui") => args.no_gui = true,
             Long("via") => {
                 let way = option_value(&mut parser, "--via")?;
                 args.via = Some(Channel::parse(&way).ok_or_else(|| {
@@ -106,6 +111,9 @@ fn main() -> ExitCode {
     let command = args.rest.first().map(String::as_str).unwrap_or("help");
     let operands = &args.rest[args.rest.len().min(1)..];
     let result = match command {
+        "update" | "uninstall" if args.no_gui => Err(Failure::Usage(format!(
+            "--no-gui is for install; {command} keeps what's there"
+        ))),
         "help" => {
             print!("{HELP}");
             Ok(())
@@ -295,7 +303,10 @@ fn run(
     channel: Channel,
     action: Action,
 ) -> Result<(), Failure> {
-    let steps = catalog::steps(id, channel, action);
+    let steps = action_steps(args, id, channel, action);
+    if steps.is_empty() && args.no_gui {
+        return Err(no_gui_less_install(id, channel));
+    }
     if steps.is_empty() {
         return Err(Failure::Usage(format!(
             "{} can't be {} from {}",
@@ -334,6 +345,22 @@ fn run(
         Outcome::Failed(why) => Err(Failure::Failed(if json { String::new() } else { why })),
         Outcome::Stopped | Outcome::Running => Err(Failure::Failed("stopped".into())),
     }
+}
+
+fn action_steps(args: &Args, id: Id, channel: Channel, action: Action) -> Vec<catalog::Step> {
+    if args.no_gui {
+        catalog::steps_without_gui(id, channel)
+    } else {
+        catalog::steps(id, channel, action)
+    }
+}
+
+fn no_gui_less_install(id: Id, channel: Channel) -> Failure {
+    Failure::Usage(format!(
+        "{} has no --no-gui install from {}",
+        id.name(),
+        channel.label(id)
+    ))
 }
 
 fn past_tense(action: Action) -> &'static str {
@@ -483,6 +510,13 @@ fn steps(config: &Config, args: &Args, operands: &[String]) -> Result<(), Failur
         .via
         .or_else(|| installed_channel(config, id))
         .unwrap_or(id.channels()[0]);
+    if args.no_gui && action != Action::Install {
+        return Err(Failure::Usage("--no-gui is for install".into()));
+    }
+    let steps = action_steps(args, id, channel, action);
+    if steps.is_empty() && args.no_gui {
+        return Err(no_gui_less_install(id, channel));
+    }
     let env = Env::for_id(id, &config.paths());
     println!(
         "# {} {} via {}",
@@ -496,7 +530,7 @@ fn steps(config: &Config, args: &Args, operands: &[String]) -> Result<(), Failur
         env.repo_url,
         env.release
     );
-    for step in catalog::steps(id, channel, action) {
+    for step in steps {
         println!(
             "# --- as {}",
             if step.root { "root (pkexec)" } else { "you" }

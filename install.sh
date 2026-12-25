@@ -7,7 +7,11 @@
 #
 #   vN.N.N       that release instead of the newest (or VINO_UPDATE_TAG=vN.N.N)
 #   --no-gui     only the `vinopilot` command, no window or app menu entry
+#   --gui        add the window to an install that left it out
 #   --uninstall  remove what this put in ~/.local
+#
+# With neither --gui nor --no-gui, an upgrade keeps what is installed and a
+# new install gets the window.
 #
 # It downloads the release's SHA256SUMS and tarball, and refuses the tarball
 # unless it's listed there exactly once and matches. Then it puts vinopilot
@@ -33,13 +37,14 @@ cleanup() { [ -z "$WORK" ] || rm -rf "$WORK"; }
 trap cleanup EXIT
 
 main() {
-    local tag="${VINO_UPDATE_TAG:-}" gui=1 uninstall=0 arg
+    local tag="${VINO_UPDATE_TAG:-}" gui="" uninstall=0 arg
     for arg in "$@"; do
         case "$arg" in
             v[0-9]*) tag="$arg" ;;
+            --gui) gui=1 ;;
             --no-gui) gui=0 ;;
             --uninstall) uninstall=1 ;;
-            -h|--help) sed -n '2,20p' "${BASH_SOURCE[0]:-$0}" 2>/dev/null | sed 's/^# \{0,1\}//'; exit 0 ;;
+            -h|--help) sed -n '2,24p' "${BASH_SOURCE[0]:-$0}" 2>/dev/null | sed 's/^# \{0,1\}//'; exit 0 ;;
             *) fail "Unknown option '$arg' (try --help)" ;;
         esac
     done
@@ -60,6 +65,11 @@ main() {
         fi
         echo "Removed vinoPilot. Its setting is still in ${XDG_CONFIG_HOME:-$HOME/.config}/vinopilot."
         exit 0
+    fi
+
+    if [ -z "$gui" ]; then
+        gui=1
+        if [ -e "$bin/vinopilot" ] && [ ! -e "$bin/vinopilot-gui" ]; then gui=0; fi
     fi
 
     # A checkout: this script beside the workspace's Cargo.toml.

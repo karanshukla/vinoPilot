@@ -180,9 +180,10 @@ rm -f "$BIN/vinopilot" "$BIN/vinopilot-gui" "$BIN/vinopilot-upgrade"
 "$HOME/.cargo/bin/vinopilot-gui" --install-desktop
 ### vinopilot Package Update
 --- user
-need_cargo; cargo install --locked --force vinopilot vinopilot-gui
+need_cargo; gui=""; if [ -x "$HOME/.cargo/bin/vinopilot-gui" ]; then gui=vinopilot-gui; fi
+cargo install --locked --force vinopilot $gui
 rm -f "$BIN/vinopilot" "$BIN/vinopilot-gui" "$BIN/vinopilot-upgrade"
-"$HOME/.cargo/bin/vinopilot-gui" --install-desktop
+if [ -n "$gui" ]; then "$HOME/.cargo/bin/vinopilot-gui" --install-desktop; fi
 --- user
 follow_tui upgrade
 ### vinopilot Package Uninstall
@@ -667,7 +668,7 @@ checkout; "$CHECKOUT/scripts/install.sh" --yes --gui </dev/null
 checkout_done
 ### vinowhisper Source Update
 --- user
-checkout; "$CHECKOUT/scripts/install.sh" --yes --gui </dev/null
+checkout; gui=--no-gui; if [ -x "$BIN/vinowhisper-tray" ]; then gui=--gui; fi; "$CHECKOUT/scripts/install.sh" --yes "$gui" </dev/null
 --- user
 checkout_done
 ### vinowhisper Source Uninstall
@@ -699,7 +700,7 @@ echo "Removed vinoWhisper and its models. Your transcripts, sessions and setting
 trash_checkout
 ### vinowhisper Package Install
 --- user
-need_uv; uv tool install --force vinowhisper; rm -f "$BIN/vinowhisper-upgrade"; "$BIN/vinowhisper-setup" --gui --yes </dev/null
+need_uv; uv tool install --force vinowhisper; rm -f "$BIN/vinowhisper-upgrade"; "$BIN/vinowhisper-setup" --gui --yes </dev/null; "$BIN/vinowhisper-setup" --yes </dev/null
 ### vinowhisper Package Update
 --- user
 need_uv; uv tool upgrade vinowhisper; systemctl --user try-restart vinowhisper-server.service 2>/dev/null || true
@@ -1477,7 +1478,8 @@ cd "$CHECKOUT"
 uv export --locked --no-dev --no-emit-project --no-hashes -o constraints.txt
 uv tool install --force --constraints constraints.txt .
 rm -f constraints.txt "$BIN/vinospeak-upgrade"
-if command -v cargo >/dev/null; then gui/install.sh </dev/null; else echo "no cargo: skipped the window"; fi
+if [ ! -e "$BIN/vinospeak-gui" ] && [ ! -e "$HOME/.cargo/bin/vinospeak-gui" ]; then echo "no window installed: left it out"
+elif command -v cargo >/dev/null; then gui/install.sh </dev/null; else echo "no cargo: skipped the window"; fi
 
 --- user
 checkout_done

@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The window's Settings has a System title bar switch, off by default, for the desktop's title bar and window buttons.
 - Beside it, System colors takes the desktop's own: KDE's whole color scheme, or the accent color on other desktops. Off by default, and kept readable whatever the scheme.
+- `vinopilot install APP --no-gui` installs an app's commands without its window or tray, and updates keep it that way. vinoPilot's own `install.sh` takes `--gui` to add the window back.
+- Installing vinoWhisper from PyPI runs its whole setup. It used to add the overlay and stop, with no speech model.
 
 ### Changed
 
