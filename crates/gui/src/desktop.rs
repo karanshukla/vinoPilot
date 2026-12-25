@@ -129,6 +129,12 @@ mod tests {
     }
 
     #[test]
+    fn the_icon_is_the_same_size_as_the_other_vino_apps() {
+        assert!(ICON.contains(r#"viewBox="2 2 60 60""#));
+        assert!(ICON.contains(r#"<rect x="4" y="4" width="56" height="56""#));
+    }
+
+    #[test]
     fn entry_rejects_control_characters_and_newlines() {
         assert!(entry(Path::new("/home/k/bad\nExec=evil")).is_err());
         assert!(entry(Path::new("/home/k/bad\rExec=evil")).is_err());
