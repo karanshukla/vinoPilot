@@ -76,7 +76,8 @@ fn an_install_without_the_gui_says_so_to_every_installer() {
         for channel in EVERY_CHANNEL {
             let without = steps_without_gui(id, channel);
             let packaged = matches!(channel, Channel::Deb | Channel::Rpm | Channel::Flatpak);
-            if packaged || id == Id::Ui || steps(id, channel, Action::Install).is_empty() {
+            let window_only = id == Id::Ui || id == Id::App(App::Pop);
+            if packaged || window_only || steps(id, channel, Action::Install).is_empty() {
                 assert!(without.is_empty(), "{} {channel:?}", id.name());
                 continue;
             }

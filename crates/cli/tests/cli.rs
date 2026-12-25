@@ -349,6 +349,7 @@ fn no_gui_reaches_the_installer_and_is_refused_where_it_means_nothing() {
         ["steps", "search", "update", "--no-gui"].as_slice(),
         ["install", "whisper", "--via", "flatpak", "--no-gui"].as_slice(),
         ["install", "vinouserinterface", "--no-gui"].as_slice(),
+        ["install", "pop", "--no-gui"].as_slice(),
     ] {
         let out = home.run(refused);
         assert_eq!(out.status.code(), Some(2), "{refused:?}");

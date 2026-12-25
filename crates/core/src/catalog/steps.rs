@@ -39,11 +39,12 @@ pub fn steps(id: Id, channel: Channel, action: Action) -> Vec<Step> {
 
 /// The steps to install `id` with its commands alone: no window, tray or menu
 /// entry. Updates keep it that way. Empty where `channel` has no such
-/// install: a distro package or Flatpak holds what it holds (pinned by
+/// install: a distro package or Flatpak holds what it holds, and vinoPop is
+/// its popup (pinned by
 /// `catalog::tests::an_install_without_the_gui_says_so_to_every_installer`).
 pub fn steps_without_gui(id: Id, channel: Channel) -> Vec<Step> {
     let mut steps = match (id, channel) {
-        (_, Flatpak | Deb | Rpm) | (Id::Ui, _) => return no_such_way_in(),
+        (_, Flatpak | Deb | Rpm) | (Id::Ui | Id::App(App::Pop), _) => return no_such_way_in(),
         // Nothing but a command either way.
         (Id::Ovfetch, _) | (Id::App(App::Speak), Package) => {
             return steps(id, channel, Install);
@@ -57,10 +58,6 @@ pub fn steps_without_gui(id: Id, channel: Channel) -> Vec<Step> {
         ),
         (Id::App(App::Speak), Source) => {
             as_user(&format!("checkout\n{SPEAK_SOURCE}{SPEAK_WINDOW_REMOVED}"))
-        }
-        (Id::App(App::Pop), Release) => as_user("release_run get.sh --no-gui"),
-        (Id::App(App::Pop), Source) => {
-            as_user(r#"checkout; bash "$CHECKOUT/install.sh" --no-gui </dev/null"#)
         }
         (Id::App(App::AuthFace), Release) => as_root("release_run install.sh --no-gui"),
         (Id::App(App::AuthFace), Source) => vec![
@@ -87,10 +84,7 @@ if [ -x "$HOME/.cargo/bin/vinopilot-gui" ]; then "$HOME/.cargo/bin/vinopilot-gui
         (Id::App(App::Watch), Source) => {
             as_user(r#"checkout; need_cargo; sh "$CHECKOUT/install.sh" --no-gui </dev/null"#)
         }
-        (
-            Id::App(App::Pop | App::Search | App::Watch | App::OpenEffects | App::AuthFace),
-            Package,
-        ) => {
+        (Id::App(App::Search | App::Watch | App::OpenEffects | App::AuthFace), Package) => {
             return no_such_way_in();
         }
     };
