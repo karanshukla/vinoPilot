@@ -17,6 +17,7 @@ pub fn window(
 ) -> Harness<'static, (Pilot, bool)> {
     let config = Config {
         source_root: "/nowhere".into(),
+        system_title_bar: false,
     };
     let mut h = Harness::builder()
         .with_size((1000.0, 720.0))

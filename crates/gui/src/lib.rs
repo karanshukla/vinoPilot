@@ -498,6 +498,7 @@ mod tests {
         let latest = ids.iter().map(|id| (*id, newer())).collect();
         let config = Config {
             source_root: "/nowhere".into(),
+            system_title_bar: false,
         };
         Pilot::with(config, local, latest)
     }
@@ -521,6 +522,7 @@ mod tests {
                 Id::Ovfetch,
                 &Config {
                     source_root: "/nowhere".into(),
+                    system_title_bar: false,
                 }
                 .paths(),
             ),

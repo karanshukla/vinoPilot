@@ -160,7 +160,11 @@ fn demo() -> Pilot {
             },
         ),
     ]);
-    Pilot::with(Config { source_root: root }, local, latest)
+    let config = Config {
+        source_root: root,
+        system_title_bar: false,
+    };
+    Pilot::with(config, local, latest)
 }
 
 fn render(dark: bool, width: f32, height: f32) -> image::RgbaImage {
