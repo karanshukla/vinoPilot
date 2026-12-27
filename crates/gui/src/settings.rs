@@ -1,5 +1,5 @@
 //! The settings popover in the header: where source checkouts go, and whose
-//! title bar and colours the window has.
+//! title bar and colours the window has, and whether it looks for updates.
 
 use vino_ui::eframe::egui::{self, RichText};
 use vino_ui::{Button, theme, widgets};
@@ -64,7 +64,20 @@ impl Pilot {
             &mut self.app_title_bar,
         );
         let colors = vino_ui::window::system_colours_row(ui, &mut self.config.system_colors);
-        if title_bar || colors {
+        let reminders = switch_row(
+            ui,
+            "Remind me about updates",
+            "Checks everything once a day while this window is open.",
+            &mut self.config.update_reminders,
+        );
+        let install = self.config.update_reminders
+            && switch_row(
+                ui,
+                "Install updates automatically",
+                "Only vinoPilot itself, and only when installed from a release.",
+                &mut self.config.auto_update,
+            );
+        if title_bar || colors || reminders || install {
             self.save_config();
         }
     }
@@ -74,4 +87,12 @@ impl Pilot {
             eprintln!("vinopilot: couldn't save the config: {e}");
         }
     }
+}
+
+fn switch_row(ui: &mut egui::Ui, title: &str, help: &str, on: &mut bool) -> bool {
+    let mut changed = false;
+    widgets::Row::new(title).help(help).show(ui, |ui, _| {
+        changed = widgets::switch(ui, on, title).changed();
+    });
+    changed
 }

@@ -7,6 +7,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
 
 use vino_ui::eframe::egui;
+use vino_ui::update::Daily;
 use vino_ui::{theme, widgets};
 use vinopilot_core::catalog::{self, Action, Channel, Id};
 use vinopilot_core::detect::{Local, Paths};
@@ -37,6 +38,9 @@ pub(crate) enum Filter {
 }
 
 /// What a local scan finds: each component's installation state.
+/// How often an open window sees whether a day has passed.
+const REMIND_EVERY: std::time::Duration = std::time::Duration::from_secs(60 * 60);
+
 type Scan = HashMap<Id, Local>;
 
 pub struct Pilot {
@@ -73,6 +77,12 @@ pub struct Pilot {
     /// (vino-ui's `window`).
     app_title_bar: bool,
     text_scale: Option<f32>,
+    /// When updates were last looked for by themselves; none in the tests.
+    daily: Option<Daily>,
+    /// The next time (egui's clock) `daily` is asked whether a day is over.
+    remind_at: f64,
+    /// The running check wasn't asked for, so vinoPilot may update itself.
+    unasked_check: bool,
 }
 
 impl Pilot {
@@ -81,6 +91,7 @@ impl Pilot {
         let mut pilot = Pilot::with(Config::load(), HashMap::new(), HashMap::new());
         pilot.flatpak = std::env::current_exe().is_ok_and(|exe| in_flatpak(&exe));
         pilot.launcher = Some(Launcher::new());
+        pilot.daily = Some(Daily::new(vino_ui::App::Pilot));
         pilot.follow_text_scale(ctx, theme::desktop_text_scale());
         pilot.rescan(ctx);
         pilot
@@ -110,6 +121,9 @@ impl Pilot {
             flatpak: false,
             app_title_bar: false,
             text_scale: None,
+            daily: None,
+            remind_at: 0.0,
+            unasked_check: false,
         }
     }
 
@@ -151,6 +165,51 @@ impl Pilot {
             ctx.request_repaint();
         });
         self.checking = Some(rx);
+    }
+
+    /// The daily look for updates, when Settings has it on: the same check as
+    /// the button's.
+    fn remind(&mut self, ctx: &egui::Context) {
+        let now = ctx.input(|i| i.time);
+        if !self.config.update_reminders || self.checking.is_some() || now < self.remind_at {
+            return;
+        }
+        self.remind_at = now + REMIND_EVERY.as_secs_f64();
+        ctx.request_repaint_after(REMIND_EVERY);
+        let daily = self.daily.as_ref();
+        if daily.is_some_and(|daily| daily.due() && daily.record(None)) {
+            self.check(ctx);
+            self.unasked_check = true;
+        }
+    }
+
+    /// The release vinoPilot can install over itself with nobody there. Only
+    /// a release install: a checkout stays a checkout, and a package or a
+    /// Flatpak belongs to its package manager.
+    fn own_update(&self) -> Option<String> {
+        let pilot = Id::App(vino_ui::App::Pilot);
+        let installed = self.local.get(&pilot)?.installed.as_ref()?;
+        if !self.config.auto_update || installed.channel != Channel::Release || self.busy() {
+            return None;
+        }
+        match self.update(pilot) {
+            Update::Available { to } => Some(to),
+            _ => None,
+        }
+    }
+
+    /// After the daily check, once per release.
+    fn update_itself(&mut self, ctx: &egui::Context) {
+        if !self.unasked_check || self.checking.is_some() || self.scanning.is_some() {
+            return;
+        }
+        self.unasked_check = false;
+        if let Some(to) = self.own_update()
+            && self.daily.as_ref().is_some_and(|d| d.first_try(&to))
+        {
+            let pilot = Id::App(vino_ui::App::Pilot);
+            self.start(ctx, pilot, Channel::Release, Action::Update);
+        }
     }
 
     fn busy(&self) -> bool {
@@ -325,7 +384,9 @@ impl Pilot {
         ctx.accesskit_node_builder(egui::accesskit_root_id(), |node| {
             node.set_label("vinoPilot");
         });
+        self.remind(&ctx);
         self.poll(&ctx);
+        self.update_itself(&ctx);
         self.handle_shortcuts(&ctx);
         self.refuse_close_while_busy(&ctx);
         let palette = theme::palette(&ctx);
@@ -476,6 +537,65 @@ mod tests {
         assert!(!in_flatpak(Path::new("/home/k/app/vinopilot-gui")));
     }
 
+    fn pilot_with(channel: Channel, version: &str) -> Pilot {
+        let pilot = Id::App(vino_ui::App::Pilot);
+        let local = Local {
+            installed: Some(Installed {
+                channel,
+                version: Some(version.into()),
+            }),
+            ..Default::default()
+        };
+        let latest = Latest {
+            release: Some(Ok("v9.0.0".into())),
+            package: Some(Ok("9.0.0".into())),
+            behind: Some(Ok(3)),
+        };
+        let config = Config {
+            update_reminders: true,
+            auto_update: true,
+            ..config::parse("", Path::new("/home/k"))
+        };
+        Pilot::with(config, [(pilot, local)].into(), [(pilot, latest)].into())
+    }
+
+    #[test]
+    fn only_a_release_install_updates_itself() {
+        let release = pilot_with(Channel::Release, "0.1.0");
+        assert_eq!(release.own_update().as_deref(), Some("v9.0.0"));
+        for channel in [
+            Channel::Source,
+            Channel::Package,
+            Channel::Flatpak,
+            Channel::Deb,
+            Channel::Rpm,
+        ] {
+            let other = pilot_with(channel, "0.1.0");
+            assert_eq!(other.own_update(), None, "{channel:?}");
+        }
+        assert_eq!(pilot_with(Channel::Release, "dev").own_update(), None);
+        assert_eq!(pilot_with(Channel::Release, "9.0.0").own_update(), None);
+    }
+
+    #[test]
+    fn it_only_updates_itself_when_told_to() {
+        let mut pilot = pilot_with(Channel::Release, "0.1.0");
+        pilot.config.auto_update = false;
+        assert_eq!(pilot.own_update(), None);
+    }
+
+    #[test]
+    fn nothing_is_looked_for_until_reminders_are_on() {
+        let state = std::env::temp_dir().join(format!("vinopilot-daily-{}", std::process::id()));
+        let ctx = egui::Context::default();
+        let mut pilot = pilot_with(Channel::Release, "0.1.0");
+        pilot.daily = Some(Daily::at(&state));
+        pilot.config.update_reminders = false;
+        pilot.remind(&ctx);
+        assert!(pilot.checking.is_none());
+        assert!(!state.exists());
+    }
+
     fn installed(version: &str) -> Local {
         Local {
             installed: Some(Installed {
@@ -500,6 +620,8 @@ mod tests {
             source_root: "/nowhere".into(),
             system_title_bar: false,
             system_colors: false,
+            update_reminders: false,
+            auto_update: false,
         };
         Pilot::with(config, local, latest)
     }
@@ -525,6 +647,8 @@ mod tests {
                     source_root: "/nowhere".into(),
                     system_title_bar: false,
                     system_colors: false,
+                    update_reminders: false,
+                    auto_update: false,
                 }
                 .paths(),
             ),

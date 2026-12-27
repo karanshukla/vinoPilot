@@ -19,6 +19,8 @@ pub fn window(
         source_root: "/nowhere".into(),
         system_title_bar: false,
         system_colors: false,
+        update_reminders: false,
+        auto_update: false,
     };
     let mut h = Harness::builder()
         .with_size((1000.0, 720.0))
