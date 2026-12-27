@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use vinopilot_core::job::Steps;
 
-use zbus::zvariant::Value;
+use zbus::Variant;
 
 use crate::desktop::APP_ID;
 
@@ -64,12 +64,13 @@ impl Launcher {
     pub fn new() -> Self {
         let (tx, rx) = channel::<Entry>();
         std::thread::spawn(move || {
-            let Ok(bus) = zbus::blocking::Connection::session() else {
+            let Ok(bus) = zbus::block_on(zbus::Connection::session()) else {
                 return;
             };
             let uri = format!("application://{APP_ID}.desktop");
             for entry in rx {
-                let _ = bus.emit_signal(None::<()>, PATH, IFACE, "Update", &(&uri, props(entry)));
+                let body = (&uri, props(entry));
+                let _ = zbus::block_on(bus.emit_signal(None::<()>, PATH, IFACE, "Update", &body));
             }
         });
         Launcher { tx, last: None }
@@ -90,12 +91,12 @@ impl Default for Launcher {
     }
 }
 
-fn props(entry: Entry) -> HashMap<&'static str, Value<'static>> {
+fn props(entry: Entry) -> HashMap<&'static str, Variant<'static>> {
     HashMap::from([
-        ("progress", Value::from(entry.progress.unwrap_or(0.0))),
-        ("progress-visible", Value::from(entry.progress.is_some())),
-        ("count", Value::from(entry.count.unwrap_or(0))),
-        ("count-visible", Value::from(entry.count.is_some())),
+        ("progress", Variant::from(entry.progress.unwrap_or(0.0))),
+        ("progress-visible", Variant::from(entry.progress.is_some())),
+        ("count", Variant::from(entry.count.unwrap_or(0))),
+        ("count-visible", Variant::from(entry.count.is_some())),
     ])
 }
 
@@ -125,14 +126,14 @@ mod tests {
     #[test]
     fn a_hidden_bar_and_badge_are_sent_as_not_visible() {
         let p = props(Entry::default());
-        assert_eq!(p["progress-visible"], Value::from(false));
-        assert_eq!(p["count-visible"], Value::from(false));
+        assert_eq!(p["progress-visible"], Variant::from(false));
+        assert_eq!(p["count-visible"], Variant::from(false));
         let p = props(Entry {
             progress: Some(0.5),
             count: Some(3),
         });
-        assert_eq!(p["progress"], Value::from(0.5));
-        assert_eq!(p["count"], Value::from(3i64));
-        assert_eq!(p["count-visible"], Value::from(true));
+        assert_eq!(p["progress"], Variant::from(0.5));
+        assert_eq!(p["count"], Variant::from(3i64));
+        assert_eq!(p["count-visible"], Variant::from(true));
     }
 }

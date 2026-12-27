@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Settings can check for updates once a day, off by default. With that on, vinoPilot can also install its own updates if it came from a release; everything else waits for you to click.
 
+### Fixed
+
+- Another program on your computer can no longer cut the taskbar progress off from D-Bus with a malformed message ([RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724)).
+
 ## [0.10.0] - 2026-12-25
 
 ### Added

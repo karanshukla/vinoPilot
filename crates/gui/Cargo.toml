@@ -15,7 +15,7 @@ homepage.workspace = true
 vinopilot-core.workspace = true
 vino-ui = { workspace = true, features = ["eframe", "eframe-clipboard", "eframe-x11"] }
 # 5.x, the one eframe's accesskit already brings in.
-zbus = { version = "5.19", default-features = false, features = ["async-io", "blocking-api"] }
+zbus = { version = "6.9", default-features = false, features = ["default-rt", "proxy"] }
 
 [dev-dependencies]
 # wgpu renders tests/screenshots.rs, the README's pictures.
