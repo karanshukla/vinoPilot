@@ -12,6 +12,10 @@ pub struct Config {
     pub system_title_bar: bool,
     /// The desktop's colours in the window instead of vinoPilot's.
     pub system_colors: bool,
+    /// Check for updates once a day, when the window opens.
+    pub update_reminders: bool,
+    /// Update vinoPilot itself then, if it's a release install.
+    pub auto_update: bool,
 }
 
 pub fn home() -> PathBuf {
@@ -48,6 +52,8 @@ pub fn parse(text: &str, home: &Path) -> Config {
         source_root: default_source_root(home),
         system_title_bar: false,
         system_colors: false,
+        update_reminders: false,
+        auto_update: false,
     };
     for line in text.lines() {
         let Some((key, value)) = line.split_once('=') else {
@@ -58,6 +64,8 @@ pub fn parse(text: &str, home: &Path) -> Config {
             "source_root" if !value.is_empty() => config.source_root = expand(value, home),
             "system_title_bar" => config.system_title_bar = value == "true",
             "system_colors" => config.system_colors = value == "true",
+            "update_reminders" => config.update_reminders = value == "true",
+            "auto_update" => config.auto_update = value == "true",
             _ => {}
         }
     }
@@ -80,10 +88,12 @@ impl Config {
 
     fn text(&self) -> String {
         format!(
-            "source_root = {}\nsystem_title_bar = {}\nsystem_colors = {}\n",
+            "source_root = {}\nsystem_title_bar = {}\nsystem_colors = {}\nupdate_reminders = {}\nauto_update = {}\n",
             self.source_root.display(),
             self.system_title_bar,
-            self.system_colors
+            self.system_colors,
+            self.update_reminders,
+            self.auto_update
         )
     }
 
@@ -122,6 +132,16 @@ mod tests {
         config.system_title_bar = true;
         assert_eq!(parse(&config.text(), home), config);
         config.system_colors = true;
+        assert_eq!(parse(&config.text(), home), config);
+    }
+
+    #[test]
+    fn updates_are_neither_looked_for_nor_installed_until_saved_on() {
+        let home = Path::new("/home/k");
+        let mut config = parse("source_root = /srv/code\n", home);
+        assert!(!config.update_reminders && !config.auto_update);
+        config.update_reminders = true;
+        config.auto_update = true;
         assert_eq!(parse(&config.text(), home), config);
     }
 }

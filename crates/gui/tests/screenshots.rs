@@ -164,6 +164,8 @@ fn demo() -> Pilot {
         source_root: root,
         system_title_bar: false,
         system_colors: false,
+        update_reminders: false,
+        auto_update: false,
     };
     Pilot::with(config, local, latest)
 }
