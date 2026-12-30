@@ -64,6 +64,16 @@
   </provides>
   <!-- Newest first. release.yml checks the tag has its line here. -->
   <releases>
+    <release version="1.0.0" date="2026-12-30">
+      <description>
+        <ul>
+          <li>Update checks find new commits for apps whose source checkout is on another branch</li>
+          <li>Optional daily update check, and vinoPilot can install its own updates</li>
+          <li>Light, Dark or System theme</li>
+          <li>Security fixes for the taskbar progress's D-Bus connection</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.10.0" date="2026-12-25">
       <description>
         <ul>

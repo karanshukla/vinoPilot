@@ -1,6 +1,6 @@
 [project]
 name = "vinopilot"
-version = "0.10.0"
+version = "1.0.0"
 description = "Terminal UI for vinoPilot: install, update and uninstall the vinoPilot apps"
 readme = "README.md"
 license = "MIT"
@@ -8,7 +8,7 @@ license-files = ["LICENSE"]
 authors = [{ name = "Karan Shukla" }]
 keywords = ["vinopilot", "installer", "tui", "textual", "linux"]
 classifiers = [
-    "Development Status :: 4 - Beta",
+    "Development Status :: 5 - Production/Stable",
     "Environment :: Console",
     "Intended Audience :: End Users/Desktop",
     "Operating System :: POSIX :: Linux",
