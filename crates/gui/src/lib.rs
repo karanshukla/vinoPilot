@@ -618,6 +618,7 @@ mod tests {
         let latest = ids.iter().map(|id| (*id, newer())).collect();
         let config = Config {
             source_root: "/nowhere".into(),
+            theme: "system".into(),
             system_title_bar: false,
             system_colors: false,
             update_reminders: false,
@@ -645,6 +646,7 @@ mod tests {
                 Id::Ovfetch,
                 &Config {
                     source_root: "/nowhere".into(),
+                    theme: "system".into(),
                     system_title_bar: false,
                     system_colors: false,
                     update_reminders: false,

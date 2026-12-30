@@ -50,6 +50,7 @@ fn main() -> vino_ui::eframe::Result {
         options,
         Box::new(|cc| {
             theme::install(&cc.egui_ctx);
+            theme::use_mode(&cc.egui_ctx, theme::ThemeMode::parse(&config.theme));
             theme::use_system_colours(&cc.egui_ctx, config.system_colors);
             Ok(Box::new(
                 Pilot::new(&cc.egui_ctx).with_app_title_bar(app_title_bar),

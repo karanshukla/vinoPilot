@@ -162,6 +162,7 @@ fn demo() -> Pilot {
     ]);
     let config = Config {
         source_root: root,
+        theme: "system".into(),
         system_title_bar: false,
         system_colors: false,
         update_reminders: false,
