@@ -24,7 +24,7 @@ pub struct Latest {
     /// The newest version on PyPI or crates.io.
     #[serde(serialize_with = "found")]
     pub package: Option<Result<String, String>>,
-    /// Commits the checkout is behind its upstream, after a fetch.
+    /// Commits the install is behind origin's default branch, after a fetch.
     #[serde(serialize_with = "found")]
     pub behind: Option<Result<u32, String>>,
 }
@@ -167,24 +167,24 @@ fn behind(checkout: &Path) -> Result<u32, String> {
     })
 }
 
-/// Commits behind after a fetch: from what was installed when a worktree
-/// install recorded it, else from the checkout's own branch to its upstream.
+/// Commits behind origin's default branch, the one an update installs, after
+/// a fetch: from what a worktree install recorded, else from the checkout's
+/// HEAD, whatever branch it's on (pinned by
+/// `tests::a_checkout_on_a_pushed_branch_is_behind_the_default_branch`,
+/// `tests::a_checkout_with_everything_on_the_default_branch_is_not_behind`).
 fn behind_by(git: &dyn Fn(&[&str]) -> Result<GitAnswer, String>) -> Result<u32, String> {
-    if !git(&["fetch", "--quiet"])?.succeeded {
+    if !git(&["fetch", "--quiet", "origin"])?.succeeded {
         return Err("git fetch failed".into());
     }
     let recorded = git(&["rev-parse", "--verify", "--quiet", INSTALLED_REF])?.succeeded;
-    let (range, missing) = if recorded {
-        (
-            "refs/vinopilot/installed..refs/remotes/origin/HEAD",
-            "origin has no default branch",
-        )
-    } else {
-        ("HEAD..@{upstream}", "the branch has no upstream")
-    };
-    let count = git(&["rev-list", "--count", range])?;
+    let from = if recorded { INSTALLED_REF } else { "HEAD" };
+    let count = git(&[
+        "rev-list",
+        "--count",
+        &format!("{from}..refs/remotes/origin/HEAD"),
+    ])?;
     if !count.succeeded {
-        return Err(missing.into());
+        return Err("origin has no default branch".into());
     }
     count
         .stdout
@@ -344,17 +344,61 @@ mod tests {
     }
 
     #[test]
-    fn a_checkout_is_counted_from_its_branch_to_its_upstream() {
+    fn a_checkout_is_counted_from_its_head_to_the_default_branch() {
         let range = Default::default();
         assert_eq!(
             behind_by(&fake_git(true, false, Some("3\n"), &range)),
             Ok(3)
         );
-        assert_eq!(*range.borrow(), "HEAD..@{upstream}");
+        assert_eq!(*range.borrow(), "HEAD..refs/remotes/origin/HEAD");
         assert_eq!(
             behind_by(&fake_git(true, false, None, &range)).unwrap_err(),
-            "the branch has no upstream"
+            "origin has no default branch"
         );
+    }
+
+    /// A clone on `feat`, pushed and tracking `origin/feat`, with `main` one
+    /// commit further on at the origin.
+    fn clone_on_a_pushed_branch(name: &str) -> (crate::test_support::Scratch, std::path::PathBuf) {
+        let dir = crate::test_support::Scratch::new(name);
+        let script = r#"set -e
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
+git init -q -b main origin
+git -C origin commit -q --allow-empty -m one
+git clone -q origin clone
+git -C clone switch -q -c feat
+git -C clone commit -q --allow-empty -m feature
+git -C clone push -q -u origin feat
+git -C origin commit -q --allow-empty -m two"#;
+        let ran = crate::command("bash")
+            .args(["-c", script])
+            .current_dir(&*dir)
+            .status()
+            .unwrap();
+        assert!(ran.success());
+        let clone = dir.join("clone");
+        (dir, clone)
+    }
+
+    #[test]
+    fn a_checkout_on_a_pushed_branch_is_behind_the_default_branch() {
+        let (_dir, clone) = clone_on_a_pushed_branch("behind-branch");
+        assert_eq!(behind(&clone), Ok(1));
+    }
+
+    #[test]
+    fn a_checkout_with_everything_on_the_default_branch_is_not_behind() {
+        let (_dir, clone) = clone_on_a_pushed_branch("behind-main");
+        for args in [&["switch", "--quiet", "main"][..], &["pull", "--quiet"]] {
+            let ran = crate::command("git")
+                .arg("-C")
+                .arg(&clone)
+                .args(args)
+                .status();
+            assert!(ran.unwrap().success());
+        }
+        assert_eq!(behind(&clone), Ok(0));
     }
 
     #[test]
