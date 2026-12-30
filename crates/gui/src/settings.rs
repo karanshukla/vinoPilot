@@ -12,7 +12,7 @@ impl Pilot {
     pub(super) fn settings_popup(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         let p = theme::palette(&ctx);
-        let max_w = widgets::popup_width(&ctx, 320.0);
+        let max_w = widgets::popup_width(&ctx, 340.0);
         ui.set_max_width(max_w);
         ui.spacing_mut().item_spacing.y = 6.0;
         ui.label(
@@ -58,12 +58,17 @@ impl Pilot {
             self.save_config();
             self.rescan(&ctx);
         }
+        let mut mode = theme::ThemeMode::parse(&self.config.theme);
+        let mode_changed = vino_ui::window::theme_row(ui, &mut mode);
+        if mode_changed {
+            self.config.theme = mode.as_str().into();
+        }
+        let colors = vino_ui::window::system_colours_row(ui, &mut self.config.system_colors);
         let title_bar = vino_ui::window::title_bar_row(
             ui,
             &mut self.config.system_title_bar,
             &mut self.app_title_bar,
         );
-        let colors = vino_ui::window::system_colours_row(ui, &mut self.config.system_colors);
         let reminders = switch_row(
             ui,
             "Remind me about updates",
@@ -77,7 +82,7 @@ impl Pilot {
                 "Only vinoPilot itself, and only when installed from a release.",
                 &mut self.config.auto_update,
             );
-        if title_bar || colors || reminders || install {
+        if mode_changed || colors || title_bar || reminders || install {
             self.save_config();
         }
     }

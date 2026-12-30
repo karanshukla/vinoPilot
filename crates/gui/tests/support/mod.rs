@@ -17,6 +17,7 @@ pub fn window(
 ) -> Harness<'static, (Pilot, bool)> {
     let config = Config {
         source_root: "/nowhere".into(),
+        theme: "system".into(),
         system_title_bar: false,
         system_colors: false,
         update_reminders: false,
