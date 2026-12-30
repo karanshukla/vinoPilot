@@ -5,16 +5,17 @@ All notable changes to vinoPilot are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.0.0] - 2026-12-30
 
 ### Added
 
+- Settings has a Theme choice: Light, Dark or System. System follows the desktop and is the default.
 - Settings can check for updates once a day, off by default. With that on, vinoPilot can also install its own updates if it came from a release; everything else waits for you to click.
 
 ### Fixed
 
 - Checking for updates now finds them for an app whose source checkout is on another branch. It compared the branch with its own copy on GitHub, so it always said up to date.
-- Another program on your computer can no longer cut the taskbar progress off from D-Bus with a malformed message ([RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724)).
+- Another program on your computer can no longer cut the taskbar progress off from D-Bus with a malformed message ([RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724), [RUSTSEC-2026-0740](https://rustsec.org/advisories/RUSTSEC-2026-0740)).
 
 ## [0.10.0] - 2026-12-25
 
