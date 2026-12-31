@@ -10,7 +10,7 @@ use std::sync::Arc;
 use vinopilot_core::catalog::{self, Action, Channel, Id};
 use vinopilot_core::job::{Env, Job, Outcome};
 use vinopilot_core::status::{self, Update};
-use vinopilot_core::{Config, detect, remote};
+use vinopilot_core::{Config, detect, leftovers, remote};
 
 use vinopilot_core::VERSION;
 
@@ -29,14 +29,16 @@ Commands:
                              keep it that way
   update <app>... | --all    update installed apps
   uninstall <app> [--yes]    uninstall an app
-  steps <app> <install|update|uninstall> [--via WAY] [--no-gui]
+  clean [app] [--yes]        delete the models and cache that a Flatpak
+                             uninstalled elsewhere left behind
+  steps <app> <install|update|uninstall|clean> [--via WAY] [--no-gui]
                              print an action's shell script without running it
   config [source_root [DIR]] show or set source checkout directory
 
 Apps: vinowhisper vinoauthface vinoopeneffects vinopop vinospeak vinosearch
       vinowatch ovfetch vinouserinterface vinopilot (the 'vino' prefix is optional)
 
---json: list and check print JSON; install, update, and uninstall stream
+--json: list and check print JSON; install, update, uninstall, and clean stream
 {\"event\":\"line\",\"text\":...} lines followed by {\"event\":\"done\",...}.
 ";
 
@@ -111,7 +113,7 @@ fn main() -> ExitCode {
     let command = args.rest.first().map(String::as_str).unwrap_or("help");
     let operands = &args.rest[args.rest.len().min(1)..];
     let result = match command {
-        "update" | "uninstall" if args.no_gui => Err(Failure::Usage(format!(
+        "update" | "uninstall" | "clean" if args.no_gui => Err(Failure::Usage(format!(
             "--no-gui is for install; {command} keeps what's there"
         ))),
         "help" => {
@@ -127,6 +129,7 @@ fn main() -> ExitCode {
         "install" => single_app(operands).and_then(|id| install(&config, &args, id)),
         "update" => update(&config, &args, operands),
         "uninstall" => single_app(operands).and_then(|id| uninstall(&config, &args, id)),
+        "clean" => clean(&config, &args, operands),
         "steps" => steps(&config, &args, operands),
         "config" => config_cmd(&mut config, &args, operands),
         other => Err(Failure::Usage(format!(
@@ -192,6 +195,7 @@ fn list(config: &Config, args: &Args, online: bool) -> Result<(), Failure> {
     } else {
         print_table(&all, online);
         print_duplicate_installs(&all);
+        print_leftovers(&all);
     }
     Ok(())
 }
@@ -292,6 +296,21 @@ fn print_duplicate_installs(components: &[status::Component]) {
     }
 }
 
+/// Under the table: what uninstalled Flatpaks left, and how to delete it.
+fn print_leftovers(components: &[status::Component]) {
+    for component in components {
+        let left = &component.local.leftovers;
+        if !left.is_empty() {
+            println!(
+                "\n{}'s uninstalled Flatpak left {} of models and cache. Delete them with: vinopilot clean {}",
+                component.name,
+                leftovers::human_size(leftovers::total(left)),
+                component.id
+            );
+        }
+    }
+}
+
 /// Runs an action, printing its output as it comes. With `--json`, a line
 /// event per line, then one done event; the exit code says the same (pinned
 /// by `crates/cli/tests/cli.rs::an_action_prints_line_events_then_one_done_event`,
@@ -368,6 +387,7 @@ fn past_tense(action: Action) -> &'static str {
         Action::Install => "installed",
         Action::Update => "updated",
         Action::Uninstall => "uninstalled",
+        Action::Clean => "cleaned up",
     }
 }
 
@@ -376,6 +396,7 @@ fn parse_action(name: &str) -> Result<Action, Failure> {
         "install" => Ok(Action::Install),
         "update" => Ok(Action::Update),
         "uninstall" => Ok(Action::Uninstall),
+        "clean" => Ok(Action::Clean),
         other => Err(Failure::Usage(format!("no action called {other}"))),
     }
 }
@@ -444,23 +465,79 @@ fn update(config: &Config, args: &Args, operands: &[String]) -> Result<(), Failu
     }
 }
 
-/// Asks on the terminal, after saying what goes and what stays. Without a
-/// terminal, `--yes` is required (pinned by
-/// `crates/cli/tests/cli.rs::uninstall_without_yes_or_a_terminal_is_a_usage_error`).
-fn confirm_uninstall(id: Id, channel: Channel) -> Result<(), Failure> {
+/// Asks `question` on the terminal, after `note` says what goes and what
+/// stays. Without a terminal, `--yes` is required (pinned by
+/// `crates/cli/tests/cli.rs::uninstall_without_yes_or_a_terminal_is_a_usage_error`,
+/// `crates/cli/tests/cli.rs::clean_without_yes_or_a_terminal_deletes_nothing`).
+fn confirm(command: &str, note: &str, question: &str) -> Result<(), Failure> {
     if !std::io::stdin().is_terminal() {
-        return Err(Failure::Usage(
-            "pass --yes to uninstall without a terminal".into(),
-        ));
+        return Err(Failure::Usage(format!(
+            "pass --yes to {command} without a terminal"
+        )));
     }
-    eprintln!("{}", catalog::uninstall_note(id, channel));
-    eprint!("Uninstall {} ({})? [y/N] ", id.name(), channel.label(id));
+    eprintln!("{note}");
+    eprint!("{question} [y/N] ");
     let mut answer = String::new();
     let _ = std::io::stdin().read_line(&mut answer);
     if matches!(answer.trim(), "y" | "Y" | "yes") {
         Ok(())
     } else {
-        Err(Failure::Failed("uninstall cancelled".into()))
+        Err(Failure::Failed(format!("{command} cancelled")))
+    }
+}
+
+fn confirm_uninstall(id: Id, channel: Channel) -> Result<(), Failure> {
+    confirm(
+        "uninstall",
+        &catalog::uninstall_note(id, channel),
+        &format!("Uninstall {} ({})?", id.name(), channel.label(id)),
+    )
+}
+
+/// Deletes what the uninstalled Flatpak of one app, or of every app, left.
+/// Finding nothing is a success (pinned by
+/// `crates/cli/tests/cli.rs::clean_with_nothing_left_succeeds`).
+fn clean(config: &Config, args: &Args, operands: &[String]) -> Result<(), Failure> {
+    let ids = match operands {
+        [] => Id::ALL.to_vec(),
+        _ => vec![single_app(operands)?],
+    };
+    let paths = config.paths();
+    let found: Vec<_> = ids
+        .into_iter()
+        .map(|id| (id, leftovers::find(&paths, id)))
+        .filter(|(_, left)| !left.is_empty())
+        .collect();
+    if found.is_empty() && !args.json {
+        println!("No uninstalled Flatpak left models or cache.");
+    }
+    if !args.yes {
+        for (id, left) in &found {
+            confirm(
+                "clean",
+                &leftovers::clean_note(left, |path| path.display().to_string()),
+                &format!(
+                    "Delete {}'s leftovers ({})?",
+                    id.name(),
+                    leftovers::human_size(leftovers::total(left))
+                ),
+            )?;
+        }
+    }
+    let (channel, action) = leftovers::CLEAN;
+    let mut failed = Vec::new();
+    for (id, _) in found {
+        if run(config, args, id, channel, action).is_err() {
+            failed.push(id.name());
+        }
+    }
+    if failed.is_empty() {
+        Ok(())
+    } else {
+        Err(Failure::Failed(format!(
+            "didn't clean up: {}",
+            failed.join(", ")
+        )))
     }
 }
 
@@ -501,15 +578,16 @@ fn uninstall(config: &Config, args: &Args, id: Id) -> Result<(), Failure> {
 fn steps(config: &Config, args: &Args, operands: &[String]) -> Result<(), Failure> {
     let [name, action] = operands else {
         return Err(Failure::Usage(
-            "steps <app> <install|update|uninstall>".into(),
+            "steps <app> <install|update|uninstall|clean>".into(),
         ));
     };
     let id = parse_app(name)?;
     let action = parse_action(action)?;
-    let channel = args
-        .via
-        .or_else(|| installed_channel(config, id))
-        .unwrap_or(id.channels()[0]);
+    let channel = match args.via {
+        Some(via) => via,
+        None if action == Action::Clean => leftovers::CLEAN.0,
+        None => installed_channel(config, id).unwrap_or(id.channels()[0]),
+    };
     if args.no_gui && action != Action::Install {
         return Err(Failure::Usage("--no-gui is for install".into()));
     }

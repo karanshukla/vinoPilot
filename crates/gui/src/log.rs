@@ -22,6 +22,7 @@ impl Pilot {
                 job.id.name(),
                 job.channel.label(job.id)
             ),
+            Action::Clean => format!("{} after {}", job.action.verb(), job.id.name()),
             Action::Install | Action::Update => format!(
                 "{} {} from {}",
                 job.action.verb(),

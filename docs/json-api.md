@@ -23,6 +23,7 @@
       "checkout": { "path": "/home/you/Development/vinoSearch", "describe": "v8-9-g1a2b3c4" },
       "system_package": null,
       "shadowed": [],
+      "leftovers": [],
       "latest": {
         "release": { "value": "v8" },
         "package": null,
@@ -45,10 +46,11 @@
 | `checkout` | `null`, or the Git checkout under `source_root` with `git describe` output. |
 | `system_package` | `null`, or `rpm`/`deb` packages owning binaries in `/usr/bin`, with a `remove` command. `vinoPilot` does not remove system packages automatically. |
 | `shadowed` | Binaries in both `~/.local/bin` and `~/.cargo/bin`, showing `runs` (first on `PATH`) and `hidden` (pinned by `crates/cli/tests/cli.rs::a_command_in_both_bins_is_listed_as_shadowed`). |
+| `leftovers` | What an uninstalled Flatpak of `vinowhisper` or `vinosearch` left in `~/.var/app`: `[{"path": "...", "bytes": 1200000000}]` for its models and its cache, or `[]`. `installed` can be set too, for a native install (pinned by `crates/cli/tests/cli.rs::leftovers_lists_what_an_uninstalled_flatpak_left_with_its_size`). |
 | `latest` | Only in `check --json` (pinned by `crates/cli/tests/cli.rs::list_has_no_latest_because_it_stays_offline`). Each lookup is `null`, `{"value": ...}`, or `{"error": "..."}`. |
 | `update` | `{"state": "available", "to": "..."}`, `{"state": "up_to_date"}`, or `{"state": "unknown", "reason": null \| "..."}`, compared against the installed channel. |
 
-## `install`, `update`, and `uninstall`
+## `install`, `update`, `uninstall`, and `clean`
 
 Action commands stream one JSON object per line:
 
@@ -66,7 +68,9 @@ Action commands stream one JSON object per line:
 
 Streaming events and exit codes are verified by integration tests (pinned by `crates/cli/tests/cli.rs::an_action_prints_line_events_then_one_done_event`, `crates/cli/tests/cli.rs::a_failed_action_gives_the_installers_cross_line_as_its_reason_and_exits_1`).
 
-Without a terminal, `uninstall` requires `--yes` or exits with status `2` (pinned by `crates/cli/tests/cli.rs::uninstall_without_yes_or_a_terminal_is_a_usage_error`).
+`clean [APP]` deletes the `leftovers` of one app or of all of them, with a `done` event for each app that had any (pinned by `crates/cli/tests/cli.rs::clean_deletes_the_leftovers_and_ends_with_a_done_event`). With nothing to delete it prints no events and exits `0` (pinned by `crates/cli/tests/cli.rs::clean_with_nothing_left_succeeds`).
+
+Without a terminal, `clean` requires `--yes` too (pinned by `crates/cli/tests/cli.rs::clean_without_yes_or_a_terminal_deletes_nothing`). Without a terminal, `uninstall` requires `--yes` or exits with status `2` (pinned by `crates/cli/tests/cli.rs::uninstall_without_yes_or_a_terminal_is_a_usage_error`).
 
 ## Other commands
 

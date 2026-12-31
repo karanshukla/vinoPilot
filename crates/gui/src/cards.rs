@@ -7,6 +7,7 @@ use vino_ui::{Button, ChipKind, Icon, MenuItem, Tone, a11y, logo, theme, widgets
 use vinopilot_core::catalog::{self, Action, Channel, Id};
 use vinopilot_core::detect::{Installed, Local, SystemPackage};
 use vinopilot_core::job::Outcome as JobOutcome;
+use vinopilot_core::leftovers;
 use vinopilot_core::status::Update;
 
 use crate::{Filter, Pilot, VERSION, desktop, tilde};
@@ -128,7 +129,10 @@ impl Pilot {
         let palette = theme::palette(&ctx);
         let local = self.local.get(&id).cloned().unwrap_or_default();
         let update = self.update(id);
-        let confirming = self.confirm == Some(id);
+        let confirming = self
+            .confirm
+            .filter(|(card, _)| *card == id)
+            .map(|(_, action)| action);
         let running_here = self
             .active_job()
             .filter(|(job_id, _)| *job_id == id)
@@ -156,7 +160,7 @@ impl Pilot {
 
         let margin = CARD_MARGIN - 1.0;
         let vertical_pad = if single_column { 11 } else { 13 };
-        let (fill, outline) = if confirming {
+        let (fill, outline) = if confirming.is_some() {
             (palette.error_tint, palette.error_rule)
         } else if running_here.is_some() {
             (palette.tint, palette.accent)
@@ -192,13 +196,18 @@ impl Pilot {
                 blurb(ui, id, &local, confirming);
                 ui.add_space(2.0);
                 status_line(ui, id, &local, &update, looking);
-                checkout_note(ui, &local, confirming);
+                checkout_note(ui, &local, confirming.is_some());
 
                 if single_column {
                     ui.add_space(6.0);
                 } else {
                     let used = ui.cursor().top() - top;
-                    let pad = (CARD_MIN_HEIGHT - 24.0 - used - widgets::SMALL_HEIGHT).max(8.0);
+                    let button_rows = if offers_clean(&local, confirming) {
+                        2.0 * widgets::SMALL_HEIGHT + ui.spacing().item_spacing.y
+                    } else {
+                        widgets::SMALL_HEIGHT
+                    };
+                    let pad = (CARD_MIN_HEIGHT - 24.0 - used - button_rows).max(8.0);
                     ui.add_space(pad);
                 }
 
@@ -252,7 +261,7 @@ impl Pilot {
 /// What a card's buttons asked for this frame.
 struct Outcome {
     intent: Option<(Channel, Action)>,
-    confirm: Option<Id>,
+    confirm: Option<(Id, Action)>,
     restart: bool,
 }
 
@@ -337,17 +346,17 @@ fn title_row(
     }
 }
 
-fn blurb(ui: &mut egui::Ui, id: Id, local: &Local, confirming: bool) {
+fn blurb(ui: &mut egui::Ui, id: Id, local: &Local, confirming: Option<Action>) {
     let palette = theme::palette(ui.ctx());
-    match &local.installed {
-        Some(installed) if confirming => {
-            let note = catalog::uninstall_note(id, installed.channel);
-            ui.add(egui::Label::new(RichText::new(note).size(12.5).color(palette.error)).wrap());
-        }
+    let note = match (confirming, &local.installed) {
+        (Some(Action::Clean), _) => leftovers::clean_note(&local.leftovers, tilde),
+        (Some(_), Some(installed)) => catalog::uninstall_note(id, installed.channel),
         _ => {
             widgets::muted(ui, id.blurb());
+            return;
         }
-    }
+    };
+    ui.add(egui::Label::new(RichText::new(note).size(12.5).color(palette.error)).wrap());
 }
 
 fn checkout_note(ui: &mut egui::Ui, local: &Local, confirming: bool) {
@@ -357,18 +366,34 @@ fn checkout_note(ui: &mut egui::Ui, local: &Local, confirming: bool) {
     }
 }
 
+/// Whether the card has a second row of buttons, for the leftovers.
+fn offers_clean(local: &Local, confirming: Option<Action>) -> bool {
+    confirming.is_none() && !local.leftovers.is_empty()
+}
+
 #[allow(clippy::too_many_arguments)]
 fn action_buttons(
     ui: &mut egui::Ui,
     id: Id,
     local: &Local,
     update: &Update,
-    confirming: bool,
+    confirming: Option<Action>,
     restart_to: Option<&str>,
     channels: &[Channel],
     install_from: &str,
     outcome: &mut Outcome,
 ) {
+    if confirming == Some(Action::Clean) {
+        ui.horizontal_wrapped(|ui| {
+            if ui.add(Button::destructive("Delete").small()).clicked() {
+                outcome.intent = Some(leftovers::CLEAN);
+            }
+            if ui.add(Button::ghost("Cancel").small()).clicked() {
+                outcome.confirm = None;
+            }
+        });
+        return;
+    }
     ui.horizontal_wrapped(|ui| match &local.installed {
         None => {
             let default_channel = channels[0];
@@ -402,7 +427,7 @@ fn action_buttons(
                 outcome.intent = Some((default_channel, Action::Install));
             }
         }
-        Some(installed) if confirming => {
+        Some(installed) if confirming.is_some() => {
             let label = if id == Id::Ui {
                 "Move to trash"
             } else {
@@ -440,10 +465,22 @@ fn action_buttons(
                 "Uninstall…"
             };
             if ui.add(Button::ghost(label).small()).clicked() {
-                outcome.confirm = Some(id);
+                outcome.confirm = Some((id, Action::Uninstall));
             }
         }
     });
+    if offers_clean(local, confirming) {
+        let size = leftovers::human_size(leftovers::total(&local.leftovers));
+        if ui
+            .add(Button::ghost("Delete leftover models…").small())
+            .on_hover_text(format!(
+                "Its uninstalled Flatpak left {size} of models and cache"
+            ))
+            .clicked()
+        {
+            outcome.confirm = Some((id, Action::Clean));
+        }
+    }
 }
 
 /// Starts the installed window and closes this one.

@@ -38,6 +38,7 @@ fn demo() -> Pilot {
                 checkout: None,
                 system_package: None,
                 shadowed: vec![],
+                leftovers: vec![],
             },
         ),
         (
@@ -47,6 +48,7 @@ fn demo() -> Pilot {
                 checkout: None,
                 system_package: None,
                 shadowed: vec![],
+                leftovers: vec![],
             },
         ),
         (
@@ -60,6 +62,7 @@ fn demo() -> Pilot {
                     remove: "sudo dnf remove vinoopeneffects".into(),
                 }),
                 shadowed: vec![],
+                leftovers: vec![],
             },
         ),
         (
@@ -69,6 +72,7 @@ fn demo() -> Pilot {
                 checkout: checkout("vinoPop", "v1.4.0-13-g2f1c9e0"),
                 system_package: None,
                 shadowed: vec![],
+                leftovers: vec![],
             },
         ),
         (
@@ -78,6 +82,7 @@ fn demo() -> Pilot {
                 checkout: None,
                 system_package: None,
                 shadowed: vec![],
+                leftovers: vec![],
             },
         ),
         (
@@ -87,6 +92,7 @@ fn demo() -> Pilot {
                 checkout: None,
                 system_package: None,
                 shadowed: vec![],
+                leftovers: vec![],
             },
         ),
         (
@@ -96,6 +102,7 @@ fn demo() -> Pilot {
                 checkout: None,
                 system_package: None,
                 shadowed: vec![],
+                leftovers: vec![],
             },
         ),
         (
@@ -105,6 +112,7 @@ fn demo() -> Pilot {
                 checkout: None,
                 system_package: None,
                 shadowed: vec![],
+                leftovers: vec![],
             },
         ),
     ]);

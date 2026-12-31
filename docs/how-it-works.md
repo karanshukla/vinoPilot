@@ -92,3 +92,5 @@ System-wide Flatpaks use `as_root` (`pkexec`) because GUI actions run under syst
 Reinstalling the same Flatpak commit returns an error even with `--reinstall`, which `vinoPilot` reports as already up to date. If the app is open, Flatpak swaps the deployment once it closes.
 
 Uninstalling a Flatpak through `vinoPilot` also removes `~/.var/app/<app id>/data/<app>/models` and `~/.var/app/<app id>/cache`, keeping user data and settings. Removing via Discover, GNOME Software, or `flatpak uninstall` leaves models unless `--delete-data` is used.
+
+`vinoPilot` finds those leftovers while the Flatpak isn't installed, and offers to delete them: **Delete leftover models…** on the app's card, `d` in the terminal UI, or `vinopilot clean [APP]`. The confirmation lists the two folders and their sizes. Your data and settings stay, and nothing is deleted if `flatpak info` still finds the app.

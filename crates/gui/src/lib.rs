@@ -52,8 +52,8 @@ pub struct Pilot {
     checking: Option<Receiver<HashMap<Id, Latest>>>,
     /// Which subset of components the grid displays.
     filter: Filter,
-    /// The card asking "really uninstall?".
-    confirm: Option<Id>,
+    /// The card asking "really?", and what about: `Uninstall` or `Clean`.
+    confirm: Option<(Id, Action)>,
     job: Option<Job>,
     /// Whether the job's end has been acted on (a rescan).
     job_settled: bool,

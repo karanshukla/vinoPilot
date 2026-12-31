@@ -114,6 +114,40 @@ async def test_uninstall_needs_a_yes(fake_bin: Path, calls) -> None:
     assert ["--json", "uninstall", "vinowhisper", "--yes"] in calls()
 
 
+async def test_leftovers_show_their_paths_and_go_only_after_a_yes(
+    fake_bin: Path, monkeypatch: pytest.MonkeyPatch, calls
+) -> None:
+    monkeypatch.setenv("FAKE_VINOPILOT_LEFTOVERS", "1")
+    app = PilotApp()
+    async with app.run_test() as pilot:
+        await settle(app, pilot)
+        assert cell(app, 1, 4) == ("1.2 GB left by its uninstalled Flatpak (press d to delete)")
+        app.query_one(DataTable).move_cursor(row=1)
+        await pilot.press("d")
+        await pilot.pause()
+        assert isinstance(app.screen, ConfirmScreen)
+        assert "/home/someone/.var/app/x/data/models (1.2 GB)" in app.screen.detail
+        assert "/home/someone/.var/app/x/cache (2.5 kB)" in app.screen.detail
+        await pilot.press("n")
+        await settle(app, pilot)
+        assert not any("clean" in c for c in calls())
+        await pilot.press("d")
+        await pilot.pause()
+        await pilot.press("y")
+        await settle(app, pilot)
+    assert ["--json", "clean", "vinowatch", "--yes"] in calls()
+
+
+async def test_without_leftovers_there_is_nothing_to_delete(fake_bin: Path, calls) -> None:
+    app = PilotApp()
+    async with app.run_test() as pilot:
+        await settle(app, pilot)
+        await pilot.press("d")
+        await settle(app, pilot)
+        assert not isinstance(app.screen, ConfirmScreen)
+    assert not any("clean" in c for c in calls())
+
+
 async def test_a_failure_shows_the_reason(fake_bin: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     app = PilotApp()
     async with app.run_test() as pilot:

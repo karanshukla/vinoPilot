@@ -150,6 +150,7 @@ fn every_component_has_every_field() {
             "checkout",
             "system_package",
             "shadowed",
+            "leftovers",
             "update",
         ] {
             assert!(c.get(key).is_some(), "{} has no {key}", c["id"]);
@@ -346,6 +347,7 @@ fn no_gui_reaches_the_installer_and_is_refused_where_it_means_nothing() {
     for refused in [
         ["update", "search", "--no-gui"].as_slice(),
         ["uninstall", "search", "--no-gui", "--yes"].as_slice(),
+        ["clean", "search", "--no-gui", "--yes"].as_slice(),
         ["steps", "search", "update", "--no-gui"].as_slice(),
         ["install", "whisper", "--via", "flatpak", "--no-gui"].as_slice(),
         ["install", "vinouserinterface", "--no-gui"].as_slice(),
@@ -401,6 +403,67 @@ fn uninstalling_what_isnt_there_fails_without_running_anything() {
     let out = home.run(&["uninstall", "watch", "--yes"]);
     assert_eq!(out.status.code(), Some(1));
     assert!(stderr(&out).contains("isn't installed"));
+}
+
+const SEARCH_CACHE: &str = ".var/app/dev.vinosearch.VinoSearch/cache";
+
+/// A home where vinoSearch's Flatpak is gone and left 5 bytes of cache. The
+/// machine running the tests may have that Flatpak system-wide; then nothing
+/// is a leftover, and this is `None`.
+fn home_with_a_leftover(name: &str) -> Option<Home> {
+    if Path::new("/var/lib/flatpak/app/dev.vinosearch.VinoSearch").exists() {
+        return None;
+    }
+    let home = Home::new(name);
+    fs::create_dir_all(home.join(SEARCH_CACHE)).unwrap();
+    fs::write(home.join(SEARCH_CACHE).join("blob"), "12345").unwrap();
+    Some(home)
+}
+
+#[test]
+fn leftovers_lists_what_an_uninstalled_flatpak_left_with_its_size() {
+    let Some(home) = home_with_a_leftover("leftovers-list") else {
+        return;
+    };
+    let doc = home.list();
+    assert_eq!(
+        component(&doc, "vinosearch")["leftovers"],
+        json!([{"path": home.join(SEARCH_CACHE), "bytes": 5}])
+    );
+    assert_eq!(component(&doc, "vinowhisper")["leftovers"], json!([]));
+}
+
+#[test]
+fn clean_deletes_the_leftovers_and_ends_with_a_done_event() {
+    let Some(home) = home_with_a_leftover("leftovers-clean") else {
+        return;
+    };
+    let out = home.run(&["clean", "--yes", "--json"]);
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    let text = String::from_utf8_lossy(&out.stdout);
+    let done: Value = serde_json::from_str(text.lines().last().unwrap()).unwrap();
+    assert_eq!(
+        done,
+        json!({"event": "done", "app": "vinosearch", "channel": "flatpak", "result": {"outcome": "done"}})
+    );
+    assert!(!home.join(SEARCH_CACHE).exists());
+}
+
+#[test]
+fn clean_without_yes_or_a_terminal_deletes_nothing() {
+    let Some(home) = home_with_a_leftover("leftovers-noyes") else {
+        return;
+    };
+    let out = home.run(&["clean", "search"]);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(stderr(&out).contains("--yes"), "{}", stderr(&out));
+    assert!(home.join(SEARCH_CACHE).join("blob").exists());
+}
+
+#[test]
+fn clean_with_nothing_left_succeeds() {
+    let out = Home::new("leftovers-none").run(&["clean", "search"]);
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
 }
 
 /// `vinopilot --version`, whatever the build.

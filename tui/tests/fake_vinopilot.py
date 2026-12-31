@@ -12,6 +12,16 @@ import sys
 UPDATED = os.environ.get("FAKE_VINOPILOT_UPDATED", "")
 INSTALLED = "10.0.0" if UPDATED and os.path.exists(UPDATED) else "9.9.9"
 
+# With this set, vinoWatch has leftovers.
+LEFTOVERS = (
+    [
+        {"path": "/home/someone/.var/app/x/data/models", "bytes": 1_200_000_000},
+        {"path": "/home/someone/.var/app/x/cache", "bytes": 2_500},
+    ]
+    if os.environ.get("FAKE_VINOPILOT_LEFTOVERS")
+    else []
+)
+
 DOC = {
     "vinopilot": "9.9.9",
     "source_root": "/home/someone/src",
@@ -53,6 +63,7 @@ DOC = {
             "installed": None,
             "checkout": None,
             "shadowed": [],
+            "leftovers": LEFTOVERS,
             "update": {"state": "unknown", "reason": None},
         },
         {
@@ -127,11 +138,11 @@ def main() -> int:
     if command == "steps":
         print(f"# Installing {args[1]} via Release\nset -euo pipefail\nrelease_run install.sh")
         return 0
-    if command in ("install", "update", "uninstall"):
+    if command in ("install", "update", "uninstall", "clean"):
         app = args[1] if len(args) > 1 and not args[1].startswith("--") else "vinowatch"
         channel = args[args.index("--via") + 1] if "--via" in args else "release"
-        if command == "uninstall" and "--yes" not in args:
-            print("vinopilot: pass --yes to uninstall without a terminal", file=sys.stderr)
+        if command in ("uninstall", "clean") and "--yes" not in args:
+            print(f"vinopilot: pass --yes to {command} without a terminal", file=sys.stderr)
             return 2
         for text in ("== Downloading", "checksum verified"):
             print(json.dumps({"event": "line", "text": text}), flush=True)

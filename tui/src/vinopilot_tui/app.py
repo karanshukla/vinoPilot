@@ -52,8 +52,28 @@ def tilde(path: str) -> str:
     return "~" + path[len(home) :] if path.startswith(home) else path
 
 
+def human_size(size: float) -> str:
+    """`1.2 GB`, as `vinopilot` writes it."""
+    if size < 1000:
+        return f"{size:.0f} bytes"
+    units = ["kB", "MB", "GB", "TB"]
+    size /= 1000
+    while size >= 999.95 and len(units) > 1:
+        size /= 1000
+        units.pop(0)
+    return f"{size:.1f} {units[0]}"
+
+
+def leftover_size(component: dict) -> str:
+    """How much its uninstalled Flatpak left; empty for nothing."""
+    total = sum(left["bytes"] for left in component.get("leftovers") or [])
+    return human_size(total) if total else ""
+
+
 def about(component: dict) -> Text:
-    """The blurb, or which copy runs when there are two or a distro package."""
+    """The blurb, or what needs the user: leftovers, two copies, a distro package."""
+    if size := leftover_size(component):
+        return Text(f"{size} left by its uninstalled Flatpak (press d to delete)", style="yellow")
     shadowed = component.get("shadowed") or []
     if shadowed:
         copies = shadowed[0]
@@ -84,6 +104,16 @@ def uninstall_detail(component: dict, channel: str) -> str:
     if component.get("needs_root"):
         detail += " May prompt for your password."
     return detail
+
+
+def clean_detail(component: dict) -> str:
+    """The paths that go and their sizes, for ConfirmScreen."""
+    paths = [
+        f"{tilde(left['path'])} ({human_size(left['bytes'])})" for left in component["leftovers"]
+    ]
+    return "\n".join(
+        ["Deletes what the uninstalled Flatpak left:", *paths, "Keeps your data and settings."]
+    )
 
 
 class ChooseScreen(ModalScreen[str | None]):
@@ -246,6 +276,7 @@ class PilotApp(App[None]):
         Binding("a", "update_all", "Update all"),
         Binding("p", "pilot", "vinoPilot"),
         Binding("x", "uninstall", "Uninstall"),
+        Binding("d", "clean", "Delete leftovers"),
         Binding("s", "steps", "Steps"),
         Binding("r", "source_root", "Source folder"),
         Binding("escape", "stop", "Stop", show=False),
@@ -480,6 +511,22 @@ class PilotApp(App[None]):
                 confirm_label="Uninstall",
             ),
             lambda yes: yes and self.run_job(self.pilot.uninstall(component["id"])),
+        )
+
+    def action_clean(self) -> None:
+        if not self.ready() or (component := self.selected()) is None:
+            return
+        size = leftover_size(component)
+        if not size:
+            self.notify(f"{component['name']} has no leftover models.", severity="warning")
+            return
+        self.push_screen(
+            ConfirmScreen(
+                f"Delete {component['name']}'s leftover models and cache ({size})?",
+                clean_detail(component),
+                confirm_label="Delete",
+            ),
+            lambda yes: yes and self.run_job(self.pilot.clean(component["id"])),
         )
 
     def action_steps(self) -> None:

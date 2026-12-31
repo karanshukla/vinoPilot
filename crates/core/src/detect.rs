@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 use vino_ui::App;
 
 use crate::catalog::{Channel, Id};
+use crate::leftovers::{self, Leftover};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize)]
 pub struct Local {
@@ -21,6 +22,8 @@ pub struct Local {
     /// Commands in both `~/.local/bin` and `~/.cargo/bin`: a release install
     /// and a cargo one side by side, only one of which runs.
     pub shadowed: Vec<Shadowed>,
+    /// Models and cache of its Flatpak, which is no longer installed.
+    pub leftovers: Vec<Leftover>,
 }
 
 impl Local {
@@ -120,6 +123,12 @@ impl Paths {
             .map(|entry| entry.path())
             .filter(|path| path.join(".git").is_dir())
             .min()
+    }
+
+    /// Whether `app_id` is installed as a Flatpak, for the user or
+    /// system-wide.
+    pub fn has_flatpak(&self, app_id: &str) -> bool {
+        flatpak_file(self, app_id, "").is_some()
     }
 
     /// Where a source install builds the default branch when the checkout
@@ -764,6 +773,7 @@ fn local(
         checkout,
         system_package,
         shadowed: shadowed(paths, id, crate::search_path()),
+        leftovers: leftovers::find(paths, id),
     }
 }
 
@@ -790,6 +800,22 @@ mod tests {
             put_command(&home.join(".local/bin").join(command), version);
         }
         home
+    }
+
+    #[test]
+    fn a_native_install_does_not_hide_its_flatpaks_leftovers() {
+        let id = Id::App(App::Search);
+        let home = home_with("leftovers-native", "8.0.0", &["vinosearch"]);
+        home.write(".var/app/dev.vinosearch.VinoSearch/cache/blob", "123");
+        let found = local(
+            &paths_under(&home),
+            id,
+            &HashMap::new(),
+            &HashMap::new(),
+            None,
+        );
+        assert!(found.installed.is_some());
+        assert_eq!(leftovers::total(&found.leftovers), 3);
     }
 
     #[test]
