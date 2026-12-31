@@ -41,6 +41,13 @@ fn rendered_steps() -> String {
                 }
             }
         }
+        for step in steps(id, Channel::Flatpak, Action::Clean) {
+            let body = step.script.strip_prefix(PRELUDE).unwrap();
+            out.push_str(&format!(
+                "### {} Flatpak Clean\n--- user{body}\n",
+                id.slug()
+            ));
+        }
     }
     out
 }
@@ -452,6 +459,65 @@ fn a_flatpak_uninstall_deletes_its_models_and_cache_and_keeps_your_data() {
             "{}",
             id.name()
         );
+    }
+}
+
+/// Runs `id`'s clean-up in a home holding models, cache and data, with
+/// `flatpak` stubbed. Whether it succeeded, and which of the three are left.
+fn clean_up(name: &str, id: Id, app_id: &str, flatpak: &str) -> (bool, [bool; 3]) {
+    let root = Scratch::new(&format!("clean-{name}-{}", id.slug()));
+    let kept = format!("home/.var/app/{app_id}");
+    let files = [
+        format!("{kept}/data/{}/models/m.bin", id.slug()),
+        format!("{kept}/cache/ov-cache/blob"),
+        format!("{kept}/data/{}/mine", id.slug()),
+    ];
+    for file in &files {
+        root.write(file, "x");
+    }
+    root.script("stubs/flatpak", flatpak);
+    let step = &steps(id, Channel::Flatpak, Action::Clean)[0];
+    let out = std::process::Command::new("bash")
+        .args(["-c", &step.script])
+        .env_clear()
+        .env("HOME", root.join("home"))
+        .env(
+            "PATH",
+            format!("{}:/usr/bin:/bin", root.join("stubs").display()),
+        )
+        .output()
+        .unwrap();
+    (out.status.success(), files.map(|f| root.join(f).exists()))
+}
+
+#[test]
+fn cleaning_up_deletes_the_models_and_cache_and_keeps_your_data() {
+    for (id, app_id) in FLATPAK_APPS {
+        let done = clean_up("gone", id, app_id, INFO_FINDS_NOTHING);
+        assert_eq!(done, (true, [false, false, true]), "{}", id.name());
+    }
+}
+
+#[test]
+fn cleaning_up_after_an_installed_flatpak_deletes_nothing() {
+    for (id, app_id) in FLATPAK_APPS {
+        let done = clean_up("installed", id, app_id, "exit 0");
+        assert_eq!(done, (false, [true, true, true]), "{}", id.name());
+    }
+}
+
+#[test]
+fn only_the_apps_with_a_flatpak_can_be_cleaned_up() {
+    let apps = FLATPAK_APPS.map(|(id, _)| id);
+    for id in Id::ALL {
+        for channel in EVERY_CHANNEL {
+            assert_eq!(
+                steps(id, channel, Action::Clean).is_empty(),
+                channel != Channel::Flatpak || !apps.contains(&id),
+                "{} {channel:?}",
+                id.name()
+            );
+        }
     }
 }
 

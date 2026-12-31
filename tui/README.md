@@ -21,6 +21,7 @@ vinopilot-tui
 | `a` | Update all apps with available updates, including `vinoPilot` |
 | `p` | Check for, update, or restart into a new `vinoPilot` release |
 | `x` | Uninstall selected app (prompts for confirmation) |
+| `d` | Delete the models and cache that the selected app's uninstalled Flatpak left (prompts for confirmation) |
 | `s` | Preview action shell script without running it |
 | `r` | Change source checkout directory |
 | `Esc` | Stop running action |

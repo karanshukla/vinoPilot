@@ -7,7 +7,7 @@ use vino_ui::App;
 use super::scripts::*;
 use super::{Action, Channel, Id, Step};
 
-use Action::{Install, Uninstall, Update};
+use Action::{Clean, Install, Uninstall, Update};
 use Channel::{Deb, Flatpak, Package, Release, Rpm, Source};
 
 /// The steps for `action` on `id` installed (or to be installed) through
@@ -18,13 +18,16 @@ use Channel::{Deb, Flatpak, Package, Release, Rpm, Source};
 /// (pinned by `catalog::tests::uninstalling_from_source_trashes_the_checkout_last`);
 /// installing or updating one ends with `checkout_done`.
 pub fn steps(id: Id, channel: Channel, action: Action) -> Vec<Step> {
+    if action == Clean {
+        return clean(id, channel);
+    }
     let mut steps = component_steps(id, channel, action);
     if steps.is_empty() {
         return steps;
     }
     if id == Id::App(App::Pilot) {
         match action {
-            Install => {}
+            Install | Clean => {}
             Update => steps.push(Step::user("follow_tui upgrade")),
             Uninstall => steps.push(Step::user("follow_tui uninstall")),
         }
@@ -154,18 +157,26 @@ fn kept_upgrade_or(installer: &str, slug: &str, run_with: RunWith) -> String {
 /// (where the app keeps its models under its data, as natively) set.
 fn flatpak_bundle(id: Id, app_id: &str, action: Action) -> Vec<Step> {
     let body = match action {
-        Install | Update => FLATPAK_INSTALL,
-        Uninstall => FLATPAK_UNINSTALL,
+        Install | Update => FLATPAK_INSTALL.to_string(),
+        Uninstall => format!("{FLATPAK_UNINSTALL}\n{FLATPAK_DELETE_KEPT}"),
+        Clean => return no_such_way_in(),
     };
-    let models = match id {
-        Id::App(App::Whisper) => "vinowhisper/models",
-        Id::App(App::Search) => "vinosearch/models",
-        _ => "",
-    };
+    let models = id.flatpak_models().unwrap_or_default();
     as_user(&format!(
         "{PACKAGE}APP_ID={app_id}\nMODELS={models}\nASSET={}-x86_64.flatpak\n{body}",
         id.slug()
     ))
+}
+
+/// Deletes the models and cache of a Flatpak that isn't installed; empty for
+/// a component that has none, or another channel.
+fn clean(id: Id, channel: Channel) -> Vec<Step> {
+    match (channel, id.flatpak(), id.flatpak_models()) {
+        (Flatpak, Some(app_id), Some(models)) => as_user(&format!(
+            "APP_ID={app_id}\nMODELS={models}\n{FLATPAK_STILL_INSTALLED}\n{FLATPAK_DELETE_KEPT}"
+        )),
+        _ => no_such_way_in(),
+    }
 }
 
 fn whisper(channel: Channel, action: Action) -> Vec<Step> {
@@ -383,7 +394,7 @@ if [ -n "$gui" ]; then "$HOME/.cargo/bin/vinopilot-gui" --install-desktop; fi"#,
         (Deb, Uninstall) => as_user(&format!("{PACKAGE}as_root apt-get remove -y vinopilot")),
         (Rpm, Install | Update) => as_user(&format!("{PACKAGE}{PILOT_RPM}")),
         (Rpm, Uninstall) => as_user(&format!("{PACKAGE}{PILOT_RPM_UNINSTALL}")),
-        (Flatpak, _) => no_such_way_in(),
+        (Flatpak, _) | (_, Clean) => no_such_way_in(),
     }
 }
 

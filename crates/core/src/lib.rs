@@ -11,6 +11,7 @@ pub mod catalog;
 pub mod config;
 pub mod detect;
 pub mod job;
+pub mod leftovers;
 pub mod remote;
 #[cfg(test)]
 mod stamp;

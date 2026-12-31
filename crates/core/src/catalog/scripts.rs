@@ -372,13 +372,21 @@ else
     esac
 fi"#;
 
-/// Then deletes what a native uninstall deletes: the app's models
+pub(super) const FLATPAK_UNINSTALL: &str = r#"need flatpak "it's what this was installed with"
+scoped_flatpak uninstall -y "$APP_ID""#;
+
+/// Refuses to clean up after a Flatpak that is installed after all, in any
+/// installation: since the scan, or in one the scan doesn't look at (pinned by
+/// `catalog::tests::cleaning_up_after_an_installed_flatpak_deletes_nothing`).
+pub(super) const FLATPAK_STILL_INSTALLED: &str = r#"if command -v flatpak >/dev/null && flatpak info "$APP_ID" >/dev/null 2>&1; then
+    echo "✗ $APP_ID is installed. Nothing was deleted." >&2; exit 1
+fi"#;
+
+/// Deletes what a native uninstall deletes: the app's models
 /// (`$MODELS`, under its data) and its cache. Flatpak keeps
 /// `~/.var/app/$APP_ID`, and the user's data and settings there stay (pinned
 /// by `catalog::tests::a_flatpak_uninstall_deletes_its_models_and_cache_and_keeps_your_data`).
-pub(super) const FLATPAK_UNINSTALL: &str = r#"need flatpak "it's what this was installed with"
-scoped_flatpak uninstall -y "$APP_ID"
-kept="$HOME/.var/app/$APP_ID"
+pub(super) const FLATPAK_DELETE_KEPT: &str = r#"kept="$HOME/.var/app/$APP_ID"
 for d in ${MODELS:+"$kept/data/$MODELS"} "$kept/cache"; do
     if [ -e "$d" ]; then rm -rf -- "$d" && echo "removed $d"; fi
 done"#;

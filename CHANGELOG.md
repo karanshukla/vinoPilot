@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- vinoPilot finds the models and cache that a vinoWhisper or vinoSearch Flatpak leaves when it's uninstalled somewhere else, such as Discover, and offers to delete them: on the app's card, with `d` in the terminal UI, or with `vinopilot clean`. Your data and settings stay ([#42](https://github.com/karanshukla/vinoPilot/issues/42)).
+- `list --json` and `check --json` have a `leftovers` field, and `clean` streams events like the other actions.
+
 ### Fixed
 
 - Updating vinoPilot from source finds a checkout named `vinoPilot`, which is what `git clone` calls it. It used to clone a second copy beside it, as `vinopilot` ([#41](https://github.com/karanshukla/vinoPilot/issues/41)).

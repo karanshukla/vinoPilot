@@ -187,6 +187,9 @@ class Pilot:
     def uninstall(self, app: str) -> Job:
         return self.start(f"Uninstalling {app}", "uninstall", app, "--yes")
 
+    def clean(self, app: str) -> Job:
+        return self.start(f"Cleaning up {app}", "clean", app, "--yes")
+
 
 def installer() -> Job:
     """Runs the release installer, to get the command when there is none."""

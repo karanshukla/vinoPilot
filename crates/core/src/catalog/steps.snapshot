@@ -952,6 +952,17 @@ kept="$HOME/.var/app/$APP_ID"
 for d in ${MODELS:+"$kept/data/$MODELS"} "$kept/cache"; do
     if [ -e "$d" ]; then rm -rf -- "$d" && echo "removed $d"; fi
 done
+### vinowhisper Flatpak Clean
+--- user
+APP_ID=io.github.karanshukla.vinowhisper
+MODELS=vinowhisper/models
+if command -v flatpak >/dev/null && flatpak info "$APP_ID" >/dev/null 2>&1; then
+    echo "✗ $APP_ID is installed. Nothing was deleted." >&2; exit 1
+fi
+kept="$HOME/.var/app/$APP_ID"
+for d in ${MODELS:+"$kept/data/$MODELS"} "$kept/cache"; do
+    if [ -e "$d" ]; then rm -rf -- "$d" && echo "removed $d"; fi
+done
 ### vinoauthface Release Install
 --- root
 release_run install.sh
@@ -1755,6 +1766,17 @@ MODELS=vinosearch/models
 ASSET=vinosearch-x86_64.flatpak
 need flatpak "it's what this was installed with"
 scoped_flatpak uninstall -y "$APP_ID"
+kept="$HOME/.var/app/$APP_ID"
+for d in ${MODELS:+"$kept/data/$MODELS"} "$kept/cache"; do
+    if [ -e "$d" ]; then rm -rf -- "$d" && echo "removed $d"; fi
+done
+### vinosearch Flatpak Clean
+--- user
+APP_ID=dev.vinosearch.VinoSearch
+MODELS=vinosearch/models
+if command -v flatpak >/dev/null && flatpak info "$APP_ID" >/dev/null 2>&1; then
+    echo "✗ $APP_ID is installed. Nothing was deleted." >&2; exit 1
+fi
 kept="$HOME/.var/app/$APP_ID"
 for d in ${MODELS:+"$kept/data/$MODELS"} "$kept/cache"; do
     if [ -e "$d" ]; then rm -rf -- "$d" && echo "removed $d"; fi

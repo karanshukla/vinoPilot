@@ -112,6 +112,16 @@ impl Id {
         }
     }
 
+    /// Where its Flatpak keeps downloaded models, under
+    /// `~/.var/app/<app id>/data`.
+    pub fn flatpak_models(self) -> Option<&'static str> {
+        match self {
+            Id::App(App::Whisper) => Some("vinowhisper/models"),
+            Id::App(App::Search) => Some("vinosearch/models"),
+            _ => None,
+        }
+    }
+
     /// Installs under /usr/local and /etc, or as a package, so every step
     /// runs through pkexec.
     pub fn needs_root(self) -> bool {
@@ -300,6 +310,8 @@ pub enum Action {
     Install,
     Update,
     Uninstall,
+    /// Deletes what an uninstalled Flatpak left ([`crate::leftovers`]).
+    Clean,
 }
 
 impl Action {
@@ -308,6 +320,7 @@ impl Action {
             Action::Install => "Installing",
             Action::Update => "Updating",
             Action::Uninstall => "Uninstalling",
+            Action::Clean => "Cleaning up",
         }
     }
 }

@@ -59,6 +59,7 @@ vinopilot install whisper --via pypi
 vinopilot install search --no-gui # only the terminal commands
 vinopilot update --all
 vinopilot uninstall pop
+vinopilot clean                   # delete models an uninstalled Flatpak left
 vinopilot steps search install    # print the script without running it
 ```
 
