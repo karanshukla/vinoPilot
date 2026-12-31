@@ -72,16 +72,19 @@ pub struct Env {
     pub off_branch: OffBranch,
     pub repo_url: String,
     pub release: String,
+    /// `Id::build_env`.
+    pub build: &'static [(&'static str, &'static str)],
 }
 
 impl Env {
-    pub fn for_id(id: Id, paths: &Paths) -> Self {
+    pub fn for_id(id: Id, channel: Channel, paths: &Paths) -> Self {
         Env {
             checkout: paths.checkout(id),
             worktree: paths.worktree(id),
             off_branch: id.off_branch(),
             repo_url: format!("https://github.com/{}.git", id.repo()),
             release: release_base(id),
+            build: id.build_env(channel),
         }
     }
 }
@@ -130,7 +133,7 @@ fn failure_reason(lines: &[String]) -> Option<String> {
 }
 
 fn command(step: &Step, env: &Env) -> Command {
-    let vars = [
+    let mut vars = vec![
         ("CHECKOUT", env.checkout.to_string_lossy().into_owned()),
         ("WORKTREE", env.worktree.to_string_lossy().into_owned()),
         ("OFF_BRANCH", env.off_branch.name().into()),
@@ -138,6 +141,7 @@ fn command(step: &Step, env: &Env) -> Command {
         ("RELEASE", env.release.clone()),
         ("NO_COLOR", "1".into()),
     ];
+    vars.extend(env.build.iter().map(|(k, v)| (*k, v.to_string())));
     let mut cmd = if step.root {
         through_pkexec(&step.script, &vars)
     } else {
@@ -369,6 +373,7 @@ mod tests {
             off_branch: OffBranch::Worktree,
             repo_url: "https://example.invalid/app.git".into(),
             release: "https://example.invalid/release".into(),
+            build: &[("CARGO_PROFILE_RELEASE_LTO", "off")],
         }
     }
 
@@ -397,6 +402,7 @@ mod tests {
             "REPO_URL=https://example.invalid/app.git",
             "RELEASE=https://example.invalid/release",
             "NO_COLOR=1",
+            "CARGO_PROFILE_RELEASE_LTO=off",
         ] {
             assert!(args.iter().any(|a| a == var), "{var} missing from {args:?}");
         }
@@ -409,11 +415,13 @@ mod tests {
         assert_eq!(cmd.get_program(), "bash");
         let args: Vec<_> = cmd.get_args().collect();
         assert_eq!(args, ["-c", "true"]);
-        let checkout = cmd
-            .get_envs()
-            .find(|(name, _)| *name == "CHECKOUT")
-            .and_then(|(_, value)| value);
-        assert_eq!(checkout, Some("/src/app".as_ref()));
+        for (var, value) in [
+            ("CHECKOUT", "/src/app"),
+            ("CARGO_PROFILE_RELEASE_LTO", "off"),
+        ] {
+            let got = cmd.get_envs().find(|(name, _)| *name == var);
+            assert_eq!(got.and_then(|(_, v)| v), Some(value.as_ref()), "{var}");
+        }
     }
 
     #[test]

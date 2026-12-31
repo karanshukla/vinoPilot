@@ -769,6 +769,43 @@ fn every_script_parses() {
 }
 
 #[test]
+fn a_source_build_skips_full_lto() {
+    let quicker: Vec<_> = Id::ALL
+        .into_iter()
+        .filter(|id| !id.build_env(Channel::Source).is_empty())
+        .collect();
+    assert_eq!(
+        quicker.len(),
+        4,
+        "ovfetch, vinoPilot, vinoWatch, vinoWhisper: {quicker:?}"
+    );
+    for id in quicker {
+        let env = id.build_env(Channel::Source);
+        assert!(env.contains(&("CARGO_PROFILE_RELEASE_LTO", "off")));
+    }
+}
+
+#[test]
+fn only_a_source_build_changes_the_apps_profile() {
+    for id in Id::ALL {
+        for channel in channels(id).into_iter().filter(|c| *c != Channel::Source) {
+            assert!(
+                id.build_env(channel).is_empty(),
+                "{} {channel:?}",
+                id.name()
+            );
+        }
+    }
+}
+
+/// It processes live video: its speed without LTO hasn't been measured.
+#[test]
+fn vinoopeneffects_is_built_with_its_own_profile() {
+    let id = Id::App(App::OpenEffects);
+    assert!(id.build_env(Channel::Source).is_empty());
+}
+
+#[test]
 fn installs_that_run_from_the_checkout_switch_it() {
     let switch: Vec<_> = Id::ALL
         .into_iter()

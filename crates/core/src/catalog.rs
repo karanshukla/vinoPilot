@@ -125,6 +125,30 @@ impl Id {
         }
     }
 
+    /// Whether its release profile has full LTO: it is run again for every
+    /// build, whatever is cached (rebuilding ovfetch took 18 s with it and
+    /// 0.8 s without, 2026-12-30).
+    fn has_full_lto(self) -> bool {
+        matches!(
+            self,
+            Id::Ovfetch | Id::App(App::Pilot | App::Watch | App::Whisper)
+        )
+    }
+
+    /// Cargo's settings for building it through `channel`. A build on the
+    /// user's own machine trades a slightly bigger binary for a much
+    /// shorter wait; what is published keeps the app's own profile.
+    pub fn build_env(self, channel: Channel) -> &'static [(&'static str, &'static str)] {
+        if channel == Channel::Source && self.has_full_lto() {
+            &[
+                ("CARGO_PROFILE_RELEASE_LTO", "off"),
+                ("CARGO_PROFILE_RELEASE_CODEGEN_UNITS", "16"),
+            ]
+        } else {
+            &[]
+        }
+    }
+
     /// The packages of its release, as `<name>-x86_64.deb` / `.rpm`, for the
     /// components that ship them besides vinoPilot's own (found, never
     /// offered). The first is the one the rest depend on; the later ones are

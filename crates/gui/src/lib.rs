@@ -228,7 +228,7 @@ impl Pilot {
         if steps.is_empty() {
             return;
         }
-        let env = Env::for_id(id, &self.paths());
+        let env = Env::for_id(id, channel, &self.paths());
         let ctx = ctx.clone();
         let notify = Arc::new(move |_: Option<&str>| ctx.request_repaint());
         self.job = Some(Job::start(id, channel, action, steps, env, notify));
@@ -644,6 +644,7 @@ mod tests {
             vec![step("true"), step("sleep 30")],
             Env::for_id(
                 Id::Ovfetch,
+                Channel::Release,
                 &Config {
                     source_root: "/nowhere".into(),
                     theme: "system".into(),

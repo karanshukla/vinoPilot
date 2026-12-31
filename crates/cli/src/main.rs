@@ -332,7 +332,7 @@ fn run(
             let _ = writeln!(out, "{line}");
         }
     });
-    let env = Env::for_id(id, &config.paths());
+    let env = Env::for_id(id, channel, &config.paths());
     let outcome = Job::start(id, channel, action, steps, env, notify).wait();
     if json {
         println!(
@@ -517,7 +517,7 @@ fn steps(config: &Config, args: &Args, operands: &[String]) -> Result<(), Failur
     if steps.is_empty() && args.no_gui {
         return Err(no_gui_less_install(id, channel));
     }
-    let env = Env::for_id(id, &config.paths());
+    let env = Env::for_id(id, channel, &config.paths());
     println!(
         "# {} {} via {}",
         action.verb(),
