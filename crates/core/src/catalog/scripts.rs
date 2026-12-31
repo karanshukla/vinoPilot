@@ -49,6 +49,7 @@ checkout_worktree() {
     drop_worktree
     mkdir -p "$(dirname "$WORKTREE")"
     git -C "$CHECKOUT" worktree add --detach "$WORKTREE" "origin/$1"
+    if [ -d "$WORKTREE.target" ]; then mv "$WORKTREE.target" "$WORKTREE/target" || true; fi
     CHECKOUT="$WORKTREE"
 }
 # checkout_switch MAIN FROM: the checkout onto MAIN, stashing what FROM has
@@ -75,8 +76,15 @@ default_branch() {
 }
 # Where the step's install runs from: $WORKTREE when checkout used one.
 source_dir() { if [ -e "$WORKTREE/.git" ]; then echo "$WORKTREE"; else echo "$CHECKOUT"; fi; }
+# drop_worktree: removes it, but for cargo's target/, kept as
+# $WORKTREE.target for the next one: without it every dependency is
+# compiled again.
 drop_worktree() {
     [ -e "$WORKTREE" ] || return 0
+    if [ -d "$WORKTREE/target" ]; then
+        { rm -rf "$WORKTREE.target" && mv "$WORKTREE/target" "$WORKTREE.target"; } ||
+            echo "Couldn't keep $WORKTREE/target: the next build starts from nothing" >&2
+    fi
     git -C "$CHECKOUT" worktree remove --force "$WORKTREE" 2>/dev/null || rm -rf "$WORKTREE" ||
         { echo "✗ Couldn't remove $WORKTREE" >&2; return 0; }
     git -C "$CHECKOUT" worktree prune
@@ -123,8 +131,9 @@ follow_tui() {
 # The checkout, moved to the trash. Fails, keeping it, when it holds work
 # that's nowhere else.
 trash_checkout() {
+    [ ! -d "$CHECKOUT/.git" ] || drop_worktree
+    rm -rf "$WORKTREE.target"
     [ -d "$CHECKOUT/.git" ] || { echo "No checkout at $CHECKOUT"; return 0; }
-    drop_worktree
     local why=""
     if [ -n "$(git -C "$CHECKOUT" status --porcelain)" ]; then
         why="it has uncommitted changes"
