@@ -1,7 +1,7 @@
 //! The header: the title, settings, and Check for updates / Update all.
 
 use vino_ui::eframe::egui;
-use vino_ui::{Button, ChipKind, widgets};
+use vino_ui::{Button, ButtonKind, widgets};
 use vinopilot_core::catalog::Id;
 
 use crate::cards::{CARDS, PAGE_MAX};
@@ -71,12 +71,7 @@ impl Pilot {
     /// Settings gear beside the title: configures the source checkout directory
     /// without consuming vertical space below the catalog.
     fn settings_button(&mut self, ui: &mut egui::Ui) {
-        let gear = ui
-            .add(Button::ghost("").icon(vino_ui::Icon::Settings).small())
-            .on_hover_text("Settings");
-        gear.ctx.accesskit_node_builder(gear.id, |node| {
-            node.set_label("Settings");
-        });
+        let gear = widgets::icon_button(ui, ButtonKind::Ghost, vino_ui::Icon::Settings, "Settings");
         egui::Popup::from_toggle_button_response(&gear)
             .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
             .show(|ui| {
@@ -95,30 +90,32 @@ impl Pilot {
         let rtl = ui.layout().main_dir() == egui::Direction::RightToLeft;
         let updatable = self.updatable();
         let busy = self.busy();
+        let restart_pending = self.restart_pending();
         let update_all = |ui: &mut egui::Ui, queue: &mut Vec<Id>, batch: &mut usize| {
             ui.add_enabled_ui(!busy, |ui| {
-                if !updatable.is_empty()
-                    && ui
-                        .add(Button::primary(format!("Update all ({})", updatable.len())).small())
-                        .clicked()
-                {
-                    *queue = updatable.clone();
-                    *batch = updatable.len();
+                if !updatable.is_empty() {
+                    let label = format!("Update all ({})", updatable.len());
+                    let button = if restart_pending {
+                        Button::tonal(label)
+                    } else {
+                        Button::primary(label)
+                    };
+                    if ui.add(button.small()).clicked() {
+                        *queue = updatable.clone();
+                        *batch = updatable.len();
+                    }
                 }
             });
         };
         if rtl {
             update_all(ui, &mut self.queue, &mut self.batch);
         }
-        if self.checking.is_some() {
-            let chip = widgets::chip(ui, ChipKind::Neutral, "Checking…");
-            vino_ui::a11y::live(&chip);
-            widgets::spinner(ui);
-        } else if ui
+        if ui
             .add(
                 Button::secondary("Check for updates")
                     .icon(vino_ui::Icon::Refresh)
-                    .small(),
+                    .small()
+                    .busy(self.checking.is_some()),
             )
             .clicked()
         {
