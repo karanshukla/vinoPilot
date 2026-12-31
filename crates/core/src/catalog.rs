@@ -81,7 +81,9 @@ impl Id {
         }
     }
 
-    /// The checkout's folder name under the source folder.
+    /// The checkout's folder name under the source folder, when vinoPilot
+    /// clones it. An existing one is found in any case
+    /// ([`crate::detect::Paths::checkout`]).
     pub fn checkout_name(self) -> &'static str {
         self.repo()
             .rsplit_once('/')

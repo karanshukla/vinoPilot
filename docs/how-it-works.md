@@ -11,7 +11,7 @@
 | Package | Installs with `uv tool` (PyPI) or `cargo install` (crates.io) | Upgrades with the same tool | `pypi`, `crates` |
 | Flatpak (`vinoWhisper`, `vinoSearch`) | Verifies checksum and runs `flatpak install --user` | Installs the newer bundle over it | `flatpak` |
 
-The default source folder is `~/Development` if it exists, otherwise `~/src`. Change it in GUI settings or with `vinopilot config source_root DIR`.
+The default source folder is `~/Development` if it exists, otherwise `~/src`. Change it in GUI settings or with `vinopilot config source_root DIR`. A checkout there is found whatever the case of its folder name, so `vinoPilot` and `vinopilot` are the same one.
 
 Uninstalling a Flatpak deletes its downloaded models and cache while keeping user data and settings in `~/.var/app`.
 
