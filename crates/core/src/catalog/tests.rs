@@ -897,6 +897,64 @@ fn checkout_done_records_the_worktrees_commit_and_removes_it() {
     );
 }
 
+/// What a build leaves in the worktree, and what the next one finds there.
+const BUILD: &str =
+    r#"checkout; mkdir -p "$CHECKOUT/target" && echo built >> "$CHECKOUT/target/deps""#;
+const BUILT: &str =
+    r#"checkout >/dev/null 2>&1; cat "$CHECKOUT/target/deps" 2>/dev/null || echo nothing"#;
+
+#[test]
+fn a_worktree_starts_with_the_last_ones_build() {
+    if !have(&["git"]) {
+        return;
+    }
+    let repos = Repos::new("cache");
+    assert_eq!(repos.run(BUILT), "nothing\n");
+    repos.run(BUILD);
+    repos.run("checkout_done");
+    assert!(!repos.worktree().exists());
+    assert_eq!(repos.run(BUILT), "built\n");
+}
+
+#[test]
+fn an_install_that_never_finished_leaves_its_build_too() {
+    if !have(&["git"]) {
+        return;
+    }
+    let repos = Repos::new("cache-unfinished");
+    repos.run(BUILD);
+    assert!(repos.worktree().exists());
+    assert_eq!(repos.run(BUILT), "built\n");
+}
+
+#[test]
+fn the_newest_build_is_the_one_kept() {
+    if !have(&["git"]) {
+        return;
+    }
+    let repos = Repos::new("cache-newest");
+    for _ in 0..2 {
+        repos.run(BUILD);
+        repos.run("checkout_done");
+    }
+    assert_eq!(repos.run(BUILT), "built\nbuilt\n");
+}
+
+#[test]
+fn uninstalling_removes_the_kept_build() {
+    if !have(&["git"]) {
+        return;
+    }
+    let repos = Repos::new("cache-uninstall");
+    repos.run(BUILD);
+    repos.run("checkout_done");
+    let kept = repos.0.join("share/worktrees/checkout.target");
+    assert!(kept.exists());
+    let refused = repos.run("trash_checkout || echo refused");
+    assert!(refused.contains("refused"), "it has uncommitted work");
+    assert!(!kept.exists());
+}
+
 #[test]
 fn switch_moves_the_checkout_to_main_stashing_its_work_and_drops_the_record() {
     if !have(&["git"]) {

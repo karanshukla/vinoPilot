@@ -23,7 +23,7 @@ Source installs of `ovfetch`, `vinoPilot`, `vinoWatch` and `vinoWhisper` are bui
 
 `vinoPilot` never pulls a checkout that is not on its default branch:
 
-- Most apps check out the default branch into a temporary worktree at `~/.local/share/vinopilot/worktrees/<repo>`, install from it, and remove it afterward, recording the installed commit in `refs/vinopilot/installed` so `check` counts commits behind from there. With no recorded commit, it counts from the checkout's current commit. Either way it counts to the default branch on origin.
+- Most apps check out the default branch into a temporary worktree at `~/.local/share/vinopilot/worktrees/<repo>`, install from it, and remove it afterward, keeping its cargo build cache beside it as `<repo>.target` so the next update only compiles what changed (uninstalling the source install deletes it), recording the installed commit in `refs/vinopilot/installed` so `check` counts commits behind from there. With no recorded commit, it counts from the checkout's current commit. Either way it counts to the default branch on origin.
 - `vinoWhisper`, `vinoPop`, and `vinoUserInterface` execute directly from their checkout, so `vinoPilot` stashes uncommitted changes, switches the checkout to its default branch, and logs how to switch back.
 
 ## Detection
