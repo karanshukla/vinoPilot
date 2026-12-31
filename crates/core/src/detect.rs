@@ -93,8 +93,33 @@ impl Paths {
         self.home.join(".cargo/bin").join(name)
     }
 
+    /// The checkout in the source folder, or where one would be cloned. A
+    /// folder whose name differs only in case is the same checkout: a
+    /// `git clone` by hand names vinoPilot's `vinoPilot` (pinned by
+    /// `tests::a_checkout_whose_name_differs_only_in_case_is_the_checkout`,
+    /// `tests::without_a_checkout_it_is_cloned_under_its_own_name`).
     pub fn checkout(&self, id: Id) -> PathBuf {
-        self.source_root.join(id.checkout_name())
+        let exact = self.source_root.join(id.checkout_name());
+        if exact.join(".git").exists() {
+            exact
+        } else {
+            self.checkout_in_another_case(id).unwrap_or(exact)
+        }
+    }
+
+    fn checkout_in_another_case(&self, id: Id) -> Option<PathBuf> {
+        std::fs::read_dir(&self.source_root)
+            .ok()?
+            .flatten()
+            .filter(|entry| {
+                entry
+                    .file_name()
+                    .to_str()
+                    .is_some_and(|name| name.eq_ignore_ascii_case(id.checkout_name()))
+            })
+            .map(|entry| entry.path())
+            .filter(|path| path.join(".git").is_dir())
+            .min()
     }
 
     /// Where a source install builds the default branch when the checkout
@@ -765,6 +790,30 @@ mod tests {
             put_command(&home.join(".local/bin").join(command), version);
         }
         home
+    }
+
+    #[test]
+    fn a_checkout_whose_name_differs_only_in_case_is_the_checkout() {
+        let pilot = Id::App(App::Pilot);
+        let home = Scratch::new("checkout-case");
+        let by_hand = home.mkdir("src/vinoPilot");
+        home.mkdir("src/vinoPilot/.git");
+        assert_eq!(paths_under(&home).checkout(pilot), by_hand);
+
+        let exact = home.mkdir("src/vinopilot");
+        home.mkdir("src/vinopilot/.git");
+        assert_eq!(paths_under(&home).checkout(pilot), exact);
+    }
+
+    #[test]
+    fn without_a_checkout_it_is_cloned_under_its_own_name() {
+        let pilot = Id::App(App::Pilot);
+        let home = Scratch::new("checkout-none");
+        let clone_to = home.join("src/vinopilot");
+        assert_eq!(paths_under(&home).checkout(pilot), clone_to);
+        home.mkdir("src/vinoPilot");
+        home.mkdir("src/vinopilot-landing/.git");
+        assert_eq!(paths_under(&home).checkout(pilot), clone_to);
     }
 
     /// What a scan of `home` finds for `id`, with no cargo or uv records.

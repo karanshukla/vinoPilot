@@ -5,6 +5,12 @@ All notable changes to vinoPilot are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- Updating vinoPilot from source finds a checkout named `vinoPilot`, which is what `git clone` calls it. It used to clone a second copy beside it, as `vinopilot` ([#41](https://github.com/karanshukla/vinoPilot/issues/41)).
+
 ## [1.0.0] - 2026-12-30
 
 ### Added
