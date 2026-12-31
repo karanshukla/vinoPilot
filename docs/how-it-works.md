@@ -39,7 +39,7 @@ Home installs (and `/usr/local` for `vinoAuthFace`) take precedence over `.deb`/
 
 ## Network access
 
-`vinoPilot` stays offline until you run **Check for updates** or `vinopilot check`, which queries GitHub, PyPI, and crates.io and runs `git fetch` in local checkouts.
+The window checks for updates when it opens and when you click **Check for updates**. With **Remind me about updates** on, it also checks once a day while it stays open. The `vinopilot` command and the terminal UI check only when you ask (`vinopilot check`, or `c`). A check queries GitHub, PyPI, and crates.io and runs `git fetch` in local checkouts.
 
 ## Limits
 

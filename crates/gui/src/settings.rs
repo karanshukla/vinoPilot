@@ -72,7 +72,7 @@ impl Pilot {
         let reminders = switch_row(
             ui,
             "Remind me about updates",
-            "Checks everything once a day while this window is open.",
+            "Checks once a day while this window stays open, as well as when it opens.",
             &mut self.config.update_reminders,
         );
         let install = self.config.update_reminders

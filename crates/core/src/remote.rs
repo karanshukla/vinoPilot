@@ -1,7 +1,7 @@
 //! The newest version of each component, from each place it ships: GitHub
 //! releases, PyPI, crates.io and the checkout's upstream. Only
-//! [`check`] goes online: when the user asks, or once a day if they turned
-//! `update_reminders` on.
+//! [`check`] goes online: when the window opens, when the user asks, or
+//! once a day if they turned `update_reminders` on.
 
 use std::collections::HashMap;
 use std::path::Path;

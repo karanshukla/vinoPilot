@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The window checks for updates as soon as it opens. It used to stay offline until you clicked Check for updates.
+
 ### Added
 
 - vinoPilot finds the models and cache that a vinoWhisper or vinoSearch Flatpak leaves when it's uninstalled somewhere else, such as Discover, and offers to delete them: on the app's card, with `d` in the terminal UI, or with `vinopilot clean`. Your data and settings stay ([#42](https://github.com/karanshukla/vinoPilot/issues/42)).
