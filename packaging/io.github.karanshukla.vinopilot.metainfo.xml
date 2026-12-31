@@ -35,8 +35,7 @@
       Each app installs using its own checksum-verified GitHub release installer,
       or from source, PyPI, or crates.io. vinoPilot also detects previously
       installed apps, shows how each one was installed, and updates it from the
-      matching source. No network requests are made until you click Check for
-      updates.
+      matching source. It checks for updates when you open it.
     </p>
     <p>
       Managed apps install directly onto your system rather than inside a sandbox.

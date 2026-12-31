@@ -14,7 +14,8 @@ pub struct Config {
     pub system_title_bar: bool,
     /// The desktop's colours in the window instead of vinoPilot's.
     pub system_colors: bool,
-    /// Check for updates once a day, when the window opens.
+    /// Check for updates once a day while the window stays open, not only when
+    /// it opens.
     pub update_reminders: bool,
     /// Update vinoPilot itself then, if it's a release install.
     pub auto_update: bool,

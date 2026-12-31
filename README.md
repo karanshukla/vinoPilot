@@ -6,7 +6,7 @@
 
 <p align="center"><img src="docs/images/window-dark.png" width="800" alt="The vinoPilot window: a card for each vino app with its version and Update and Uninstall buttons"></p>
 
-[The vino apps](https://vinopilot.ca/) bring Copilot+ PC features to Linux, running locally on an Intel NPU. vinoPilot finds the ones you have, checks for updates when you ask, and runs each app's own installer. It stays offline until you click **Check for updates**.
+[The vino apps](https://vinopilot.ca/) bring Copilot+ PC features to Linux, running locally on an Intel NPU. vinoPilot finds the ones you have, checks for updates when you open it, and runs each app's own installer.
 
 ## What it manages
 

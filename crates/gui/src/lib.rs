@@ -86,7 +86,8 @@ pub struct Pilot {
 }
 
 impl Pilot {
-    /// The window for this machine: starts the local scan.
+    /// The window for this machine: starts the local scan and the check for
+    /// updates.
     pub fn new(ctx: &egui::Context) -> Self {
         let mut pilot = Pilot::with(Config::load(), HashMap::new(), HashMap::new());
         pilot.flatpak = std::env::current_exe().is_ok_and(|exe| in_flatpak(&exe));
@@ -94,6 +95,8 @@ impl Pilot {
         pilot.daily = Some(Daily::new(vino_ui::App::Pilot));
         pilot.follow_text_scale(ctx, theme::desktop_text_scale());
         pilot.rescan(ctx);
+        pilot.check(ctx);
+        pilot.count_as_daily();
         pilot
     }
 
@@ -167,6 +170,20 @@ impl Pilot {
         self.checking = Some(rx);
     }
 
+    /// With reminders on, the check on opening is also the day's, so
+    /// vinoPilot may update itself after it (pinned by
+    /// `tests::opening_counts_as_the_daily_check` and
+    /// `tests::opening_updates_nothing_until_reminders_are_on`).
+    fn count_as_daily(&mut self) {
+        if !self.config.update_reminders {
+            return;
+        }
+        if let Some(daily) = &self.daily {
+            daily.record(None);
+            self.unasked_check = true;
+        }
+    }
+
     /// The daily look for updates, when Settings has it on: the same check as
     /// the button's.
     fn remind(&mut self, ctx: &egui::Context) {
@@ -198,7 +215,7 @@ impl Pilot {
         }
     }
 
-    /// After the daily check, once per release.
+    /// After a check nobody asked for, once per release.
     fn update_itself(&mut self, ctx: &egui::Context) {
         if !self.unasked_check || self.checking.is_some() || self.scanning.is_some() {
             return;
@@ -593,6 +610,29 @@ mod tests {
         pilot.config.update_reminders = false;
         pilot.remind(&ctx);
         assert!(pilot.checking.is_none());
+        assert!(!state.exists());
+    }
+
+    #[test]
+    fn opening_counts_as_the_daily_check() {
+        let state = std::env::temp_dir().join(format!("vinopilot-opened-{}", std::process::id()));
+        let mut pilot = pilot_with(Channel::Release, "0.1.0");
+        pilot.daily = Some(Daily::at(&state));
+        pilot.count_as_daily();
+        let due = Daily::at(&state).due();
+        let _ = std::fs::remove_file(&state);
+        assert!(!due);
+        assert!(pilot.unasked_check);
+    }
+
+    #[test]
+    fn opening_updates_nothing_until_reminders_are_on() {
+        let state = std::env::temp_dir().join(format!("vinopilot-unasked-{}", std::process::id()));
+        let mut pilot = pilot_with(Channel::Release, "0.1.0");
+        pilot.daily = Some(Daily::at(&state));
+        pilot.config.update_reminders = false;
+        pilot.count_as_daily();
+        assert!(!pilot.unasked_check);
         assert!(!state.exists());
     }
 
