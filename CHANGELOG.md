@@ -5,11 +5,12 @@ All notable changes to vinoPilot are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.1.0] - 2026-12-31
 
 ### Changed
 
 - The window checks for updates as soon as it opens. It used to stay offline until you clicked Check for updates.
+- Updating a Rust app from source is much faster. Builds skip full link-time optimization, and an app whose checkout is on another branch keeps its build cache between updates instead of compiling every dependency again. Releases and crates.io installs are built as before.
 
 ### Added
 

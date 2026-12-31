@@ -63,6 +63,16 @@
   </provides>
   <!-- Newest first. release.yml checks the tag has its line here. -->
   <releases>
+    <release version="1.1.0" date="2026-12-31">
+      <description>
+        <ul>
+          <li>The window checks for updates as soon as it opens</li>
+          <li>Finds and deletes the models and cache that an uninstalled vinoWhisper or vinoSearch Flatpak left behind</li>
+          <li>Faster updates for Rust apps installed from source</li>
+          <li>Updating vinoPilot from source finds a checkout named vinoPilot instead of cloning a second one</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.0.0" date="2026-12-30">
       <description>
         <ul>
