@@ -15,6 +15,10 @@ The default source folder is `~/Development` if it exists, otherwise `~/src`. Ch
 
 Uninstalling a Flatpak deletes its downloaded models and cache while keeping user data and settings in `~/.var/app`.
 
+### Build settings
+
+Source installs of `ovfetch`, `vinoPilot`, `vinoWatch` and `vinoWhisper` are built without full LTO, through `CARGO_PROFILE_RELEASE_*`. Rebuilds are much quicker and the programs a little bigger. Releases and crates.io installs use each app's own settings.
+
 ### Checkouts on another branch
 
 `vinoPilot` never pulls a checkout that is not on its default branch:
