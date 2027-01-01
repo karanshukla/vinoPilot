@@ -57,6 +57,8 @@ pub struct Pilot {
     job: Option<Job>,
     /// Whether the job's end has been acted on (a rescan).
     job_settled: bool,
+    /// vinoPilot's own update finished in this window, whatever ran since.
+    updated_itself: bool,
     /// Components `Update all` still has to do, in order.
     queue: Vec<Id>,
     /// How many `Update all` started with; 0 for a single job.
@@ -112,6 +114,7 @@ impl Pilot {
             confirm: None,
             job: None,
             job_settled: true,
+            updated_itself: false,
             queue: Vec::new(),
             batch: 0,
             launcher: None,
@@ -292,6 +295,10 @@ impl Pilot {
         self.job_settled = true;
         if finished != Some(Outcome::Done) {
             self.end_batch();
+        } else if self.job.as_ref().is_some_and(|job| {
+            job.id == Id::App(vino_ui::App::Pilot) && job.action == Action::Update
+        }) {
+            self.updated_itself = true;
         }
         let moved_a_checkout = self
             .job
@@ -662,6 +669,99 @@ mod tests {
             auto_update: false,
         };
         Pilot::with(config, local, latest)
+    }
+
+    /// Runs an update of `id` that ends with `script`, and settles it.
+    fn update_with(p: &mut Pilot, id: Id, channel: Channel, script: &str) {
+        let step = catalog::Step {
+            script: script.into(),
+            root: false,
+        };
+        let env = Env::for_id(id, channel, &p.paths());
+        let job = Job::start(
+            id,
+            channel,
+            Action::Update,
+            vec![step],
+            env,
+            Arc::new(|_| {}),
+        );
+        job.wait();
+        let outcome = job.outcome();
+        p.job = Some(job);
+        p.settle_job(&egui::Context::default(), Some(outcome));
+    }
+
+    /// vinoPilot installed through `channel`, never checked, so settling a
+    /// source job stays offline.
+    fn unchecked(channel: Channel, version: &str) -> Pilot {
+        let mut p = pilot_with(channel, version);
+        p.latest.clear();
+        p
+    }
+
+    const PILOT: Id = Id::App(vino_ui::App::Pilot);
+
+    #[test]
+    fn a_source_build_that_updated_itself_offers_a_restart() {
+        let mut p = unchecked(Channel::Source, VERSION);
+        assert_eq!(p.restart_to(), None);
+        update_with(&mut p, PILOT, Channel::Source, "true");
+        assert_eq!(p.restart_to().as_deref(), Some("the new build"));
+    }
+
+    #[test]
+    fn a_release_at_this_windows_version_offers_no_restart() {
+        let mut p = unchecked(Channel::Release, VERSION);
+        update_with(&mut p, PILOT, Channel::Release, "true");
+        assert_eq!(p.restart_to(), None);
+    }
+
+    #[test]
+    fn the_restart_is_still_offered_after_another_apps_update() {
+        let mut p = unchecked(Channel::Release, "99.0.0");
+        update_with(&mut p, PILOT, Channel::Release, "true");
+        update_with(&mut p, Id::Ovfetch, Channel::Release, "true");
+        assert_eq!(p.restart_to().as_deref(), Some("99.0.0"));
+    }
+
+    #[test]
+    fn a_failed_or_another_apps_update_offers_no_restart() {
+        let mut p = unchecked(Channel::Source, VERSION);
+        update_with(&mut p, PILOT, Channel::Source, "false");
+        update_with(&mut p, Id::Ovfetch, Channel::Release, "true");
+        assert_eq!(p.restart_to(), None);
+    }
+
+    /// Whether the card's restart button can be clicked with `queue` left of
+    /// Update all, in the gap where the scan after a job is still running.
+    fn restart_enabled(queue: Vec<Id>) -> bool {
+        use vino_ui::egui_kittest::{Harness, kittest::NodeT, kittest::Queryable};
+        let mut p = unchecked(Channel::Release, "99.0.0");
+        let (_still_scanning, scanning) = channel();
+        p.updated_itself = true;
+        p.scanning = Some(scanning);
+        p.queue = queue;
+        let mut h = Harness::builder()
+            .with_size((1000.0, 720.0))
+            .build_ui(move |ui| {
+                theme::apply(ui.ctx());
+                p.ui(ui);
+            });
+        h.run_steps(3);
+        !h.get_by_label("Restart to use 99.0.0")
+            .accesskit_node()
+            .is_disabled()
+    }
+
+    #[test]
+    fn restarting_waits_for_the_rest_of_update_all() {
+        assert!(!restart_enabled(vec![Id::Ovfetch]));
+    }
+
+    #[test]
+    fn restarting_is_open_once_update_all_is_over() {
+        assert!(restart_enabled(Vec::new()));
     }
 
     fn between(progress: Option<f64>, low: f64, high: f64) -> bool {
