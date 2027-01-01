@@ -6,7 +6,6 @@ use vino_ui::eframe::egui::{self, RichText};
 use vino_ui::{Button, ChipKind, Icon, MenuItem, Tone, a11y, logo, theme, widgets};
 use vinopilot_core::catalog::{self, Action, Channel, Id};
 use vinopilot_core::detect::{Installed, Local, SystemPackage};
-use vinopilot_core::job::Outcome as JobOutcome;
 use vinopilot_core::leftovers;
 use vinopilot_core::status::Update;
 
@@ -138,13 +137,17 @@ impl Pilot {
             .filter(|(job_id, _)| *job_id == id)
             .map(|(_, action)| action);
         let busy = self.busy();
+        // Restarting between two of its jobs would drop the rest (pinned by
+        // `lib::tests::restarting_waits_for_the_rest_of_update_all` and
+        // `lib::tests::restarting_is_open_once_update_all_is_over`).
+        let updating_all = !self.queue.is_empty();
         let mut outcome = Outcome {
             intent: None,
             confirm: self.confirm,
             restart: false,
         };
         let restart_to = (id == Id::App(vino_ui::App::Pilot))
-            .then(|| self.updated_to(local.installed.as_ref()))
+            .then(|| self.restart_to())
             .flatten();
         let channels = id.channels();
         let looking = self.scanning.is_some() && self.local.is_empty();
@@ -204,7 +207,7 @@ impl Pilot {
                         a11y::live(&chip);
                     });
                 } else {
-                    ui.add_enabled_ui(!busy && !looking, |ui| {
+                    ui.add_enabled_ui(!busy && !updating_all && !looking, |ui| {
                         action_buttons(
                             ui,
                             id,
@@ -231,22 +234,25 @@ impl Pilot {
     /// True when vinoPilot's own update has finished and its card shows a
     /// primary "Restart to use …" button.
     pub(super) fn restart_pending(&self) -> bool {
-        let installed = self
-            .local
-            .get(&Id::App(vino_ui::App::Pilot))
-            .and_then(|l| l.installed.as_ref());
-        self.updated_to(installed).is_some()
+        self.restart_to().is_some()
     }
 
-    /// The version vinoPilot's own update just installed, if it isn't this
-    /// window's.
-    fn updated_to(&self, installed: Option<&Installed>) -> Option<String> {
-        let job = self.job.as_ref()?;
-        let done = job.id == Id::App(vino_ui::App::Pilot)
-            && job.action == Action::Update
-            && job.outcome() == JobOutcome::Done;
-        let version = installed?.version.clone()?;
-        (done && self.scanning.is_none() && version != VERSION).then_some(version)
+    /// What vinoPilot's own update installed, if it isn't this window's
+    /// version. Every source build has the same one, so after an update a
+    /// source build is always new (pinned by
+    /// `lib::tests::a_source_build_that_updated_itself_offers_a_restart` and
+    /// `lib::tests::a_release_at_this_windows_version_offers_no_restart`).
+    pub(super) fn restart_to(&self) -> Option<String> {
+        let pilot = Id::App(vino_ui::App::Pilot);
+        let installed = self.local.get(&pilot)?.installed.as_ref()?;
+        let version = installed.version.clone()?;
+        if !self.updated_itself {
+            None
+        } else if installed.channel == Channel::Source {
+            Some("the new build".into())
+        } else {
+            (version != VERSION).then_some(version)
+        }
     }
 }
 

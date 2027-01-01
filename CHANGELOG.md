@@ -5,6 +5,13 @@ All notable changes to vinoPilot are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- After vinoPilot updates itself, its card offers the restart for source installs too, and keeps offering it while Update all goes on to the other apps.
+- vinoAuthFace built from a checkout on a release tag shows as a source install, and its updates are the commits it's behind. It used to show as the release.
+
 ## [1.1.0] - 2026-12-31
 
 ### Changed
