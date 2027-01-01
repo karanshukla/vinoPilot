@@ -580,6 +580,9 @@ fn dev_is_source(mut installed: Installed) -> Installed {
 /// Where vinoAuthFace's installer puts its command, system-wide.
 const AUTHFACE_BIN: &str = "/usr/local/bin/vinoauthface";
 
+/// Where it records `source` or `release`.
+const AUTHFACE_INSTALLED_FROM: &str = "/usr/local/share/face-auth/installed-from";
+
 /// What a scan knows before it looks at one component: the home, cargo's
 /// install records, and uv's tools.
 struct HomeEvidence<'a> {
@@ -609,7 +612,9 @@ impl HomeEvidence<'_> {
             Id::App(App::OpenEffects) => {
                 self.marked("vinoopeneffects-upgrade", "vinoopeneffects-ctl")
             }
-            Id::App(App::AuthFace) => authface(Path::new(AUTHFACE_BIN)),
+            Id::App(App::AuthFace) => {
+                authface(Path::new(AUTHFACE_BIN), Path::new(AUTHFACE_INSTALLED_FROM))
+            }
             Id::Ovfetch => self.ovfetch(),
             Id::App(App::Pilot) => self.pilot(),
             Id::Ui => None,
@@ -710,10 +715,21 @@ impl HomeEvidence<'_> {
     }
 }
 
-fn authface(command: &Path) -> Option<Installed> {
+/// A checkout on a tag is stamped with its number, as a release is, so the
+/// installer's record decides, and an install from before it goes by the
+/// version (pinned by
+/// `tests::a_vinoauthface_recorded_as_source_is_one_whatever_its_version`,
+/// `tests::a_vinoauthface_recorded_as_a_release_is_one`).
+fn authface(command: &Path, installed_from: &Path) -> Option<Installed> {
+    let from_source =
+        || std::fs::read_to_string(installed_from).is_ok_and(|from| from.trim() == "source");
     command.exists().then(|| {
         dev_is_source(Installed {
-            channel: Channel::Release,
+            channel: if from_source() {
+                Channel::Source
+            } else {
+                Channel::Release
+            },
             version: ask_version(command),
         })
     })
@@ -981,17 +997,39 @@ mod tests {
     fn vinoauthface_is_found_by_its_command_alone() {
         let home = home_with("authface", "dev", &["vinoauthface"]);
         let command = home.join(".local/bin/vinoauthface");
-        assert_eq!(authface(&command), at(Channel::Source, "dev"));
-        assert_eq!(authface(&home.join("nowhere")), None);
+        let no_record = home.join("installed-from");
+        assert_eq!(authface(&command, &no_record), at(Channel::Source, "dev"));
+        assert_eq!(authface(&home.join("nowhere"), &no_record), None);
     }
+
+    /// vinoAuthFace stamped `12`, with `from` in its `installed-from`.
+    fn authface_recorded_as(from: &str) -> Option<Installed> {
+        let home = home_with(&format!("authface-{from}"), "12", &["vinoauthface"]);
+        let record = home.join("installed-from");
+        std::fs::write(&record, format!("{from}\n")).unwrap();
+        authface(&home.join(".local/bin/vinoauthface"), &record)
+    }
+
+    #[test]
+    fn a_vinoauthface_recorded_as_source_is_one_whatever_its_version() {
+        assert_eq!(authface_recorded_as("source"), at(Channel::Source, "12"));
+    }
+
+    #[test]
+    fn a_vinoauthface_recorded_as_a_release_is_one() {
+        assert_eq!(authface_recorded_as("release"), at(Channel::Release, "12"));
+    }
+
     #[test]
     fn a_vinoauthface_with_a_version_or_none_is_a_release() {
         let home = home_with("authface-12", "12", &["vinoauthface"]);
         let command = home.join(".local/bin/vinoauthface");
-        assert_eq!(authface(&command), at(Channel::Release, "12"));
+        let no_record = home.join("installed-from");
+        assert_eq!(authface(&command, &no_record), at(Channel::Release, "12"));
         let silent = home.join(".local/bin/silent");
         put_command(&silent, "");
-        assert_eq!(authface(&silent).map(|i| i.channel), Some(Channel::Release));
+        let found = authface(&silent, &no_record);
+        assert_eq!(found.map(|i| i.channel), Some(Channel::Release));
     }
 
     /// Every app with a marker, and the command that carries its version.
