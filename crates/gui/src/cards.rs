@@ -2,7 +2,7 @@
 //! its logo, status, split Install button or Update/Uninstall actions, and
 //! inline confirmation or running-job feedback.
 
-use vino_ui::eframe::egui::{self, RichText, vec2};
+use vino_ui::eframe::egui::{self, RichText};
 use vino_ui::{Button, ChipKind, Icon, MenuItem, Tone, a11y, logo, theme, widgets};
 use vinopilot_core::catalog::{self, Action, Channel, Id};
 use vinopilot_core::detect::{Installed, Local, SystemPackage};
@@ -148,14 +148,6 @@ impl Pilot {
             .flatten();
         let channels = id.channels();
         let looking = self.scanning.is_some() && self.local.is_empty();
-        let now = ctx.input(|input| input.time);
-        let copied_now = self
-            .copied
-            .is_some_and(|(copied, at)| copied == id && now - at < COPIED_FOR);
-        if copied_now {
-            ctx.request_repaint_after(std::time::Duration::from_secs_f64(COPIED_FOR));
-        }
-        let mut copy_clicked = false;
         let install_from = format!("Install options for {}", id.name());
 
         let margin = CARD_MARGIN - 1.0;
@@ -185,14 +177,7 @@ impl Pilot {
                 ui.spacing_mut().item_spacing.y = 4.0;
                 let top = ui.cursor().top();
 
-                title_row(
-                    ui,
-                    id,
-                    &local,
-                    width - 2.0 * CARD_MARGIN,
-                    copied_now,
-                    &mut copy_clicked,
-                );
+                title_row(ui, id, &local, width - 2.0 * CARD_MARGIN);
                 blurb(ui, id, &local, confirming);
                 ui.add_space(2.0);
                 status_line(ui, id, &local, &update, looking);
@@ -235,15 +220,22 @@ impl Pilot {
                 }
             });
         self.confirm = outcome.confirm;
-        if copy_clicked {
-            self.copied = Some((id, now));
-        }
         if outcome.restart {
             restart(&ctx, self.flatpak);
         } else if let Some((channel, action)) = outcome.intent {
             self.end_batch();
             self.start(&ctx, id, channel, action);
         }
+    }
+
+    /// True when vinoPilot's own update has finished and its card shows a
+    /// primary "Restart to use …" button.
+    pub(super) fn restart_pending(&self) -> bool {
+        let installed = self
+            .local
+            .get(&Id::App(vino_ui::App::Pilot))
+            .and_then(|l| l.installed.as_ref());
+        self.updated_to(installed).is_some()
     }
 
     /// The version vinoPilot's own update just installed, if it isn't this
@@ -279,19 +271,12 @@ fn component_badge(ui: &mut egui::Ui, id: Id) {
     }
 }
 
-fn title_row(
-    ui: &mut egui::Ui,
-    id: Id,
-    local: &Local,
-    width: f32,
-    copied_now: bool,
-    copy_clicked: &mut bool,
-) {
+fn title_row(ui: &mut egui::Ui, id: Id, local: &Local, width: f32) {
     let has_tags = local.installed.is_some()
         || id.needs_root()
         || !local.shadowed.is_empty()
         || local.system_package.is_some();
-    let draw_tags = |ui: &mut egui::Ui, copy_clicked: &mut bool| {
+    let draw_tags = |ui: &mut egui::Ui| {
         if let Some(installed) = &local.installed {
             widgets::tag(ui, Tone::Neutral, installed.channel.label(id));
         }
@@ -300,18 +285,15 @@ fn title_row(
                 .on_hover_text("Installs system-wide (asks for your password)");
         }
         if let Some(shadowed) = local.shadowed.first() {
-            widgets::tag(ui, Tone::Warn, "2 copies").on_hover_text(format!(
+            widgets::chip(ui, ChipKind::Warn, "2 copies").on_hover_text(format!(
                 "Running {}. {} is ignored.\n\
                  Uninstall and reinstall to clean up.",
                 tilde(&shadowed.runs),
                 tilde(&shadowed.hidden)
             ));
         }
-        if let Some(system) = &local.system_package
-            && distro_tag(ui, system, copied_now)
-        {
-            ui.ctx().copy_text(system.remove.clone());
-            *copy_clicked = true;
+        if let Some(system) = &local.system_package {
+            distro_tag(ui, system);
         }
     };
     let stack_tags = has_tags && width < 290.0;
@@ -330,7 +312,7 @@ fn title_row(
     if !stack_tags {
         ui.horizontal(|ui| {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                draw_tags(ui, copy_clicked);
+                draw_tags(ui);
                 ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                     let clip = ui.max_rect().intersect(ui.clip_rect());
                     ui.set_clip_rect(clip);
@@ -341,7 +323,7 @@ fn title_row(
     } else {
         ui.horizontal(draw_title);
         ui.horizontal_wrapped(|ui| {
-            draw_tags(ui, copy_clicked);
+            draw_tags(ui);
         });
     }
 }
@@ -498,46 +480,20 @@ fn restart(ctx: &egui::Context, flatpak: bool) {
     }
 }
 
-/// How long a distro tag says "copied".
-const COPIED_FOR: f64 = 1.5;
-
-/// `RPM` in the warn tag's colours, as a button: a distro package vinoPilot
-/// doesn't remove, which copies the command that does. True when clicked.
-fn distro_tag(ui: &mut egui::Ui, system: &SystemPackage, copied: bool) -> bool {
-    let palette = theme::palette(ui.ctx());
-    let text = if copied { "copied" } else { system.kind };
-    let button = egui::Button::new(
-        RichText::new(text.to_uppercase())
-            .size(10.5)
-            .family(theme::bold())
-            .color(palette.warn),
-    )
-    .fill(palette.warn_tint)
-    .stroke(egui::Stroke::NONE)
-    .corner_radius(theme::shape::SMALL)
-    .min_size(vec2(0.0, 16.0));
-    let response = ui
-        .scope(|ui| {
-            ui.spacing_mut().button_padding = vec2(6.0, 0.0);
-            ui.spacing_mut().interact_size.y = 16.0;
-            ui.add(button)
-        })
-        .inner
-        .on_hover_text(format!(
-            "Installed via {} ({}). Click to copy the remove command:\n{}",
-            system.kind,
-            system.packages.join(", "),
-            system.remove
-        ));
-    let name = if copied {
-        format!("Copied removal command for the {} package", system.kind)
-    } else {
-        format!("Copy removal command for the {} package", system.kind)
-    };
-    response
-        .ctx
-        .accesskit_node_builder(response.id, |node| node.set_label(name));
-    response.clicked()
+/// `RPM` in a warn chip plus a copy button for the command that removes it.
+fn distro_tag(ui: &mut egui::Ui, system: &SystemPackage) {
+    let tip = format!(
+        "Installed via {} ({}). Remove with:\n{}",
+        system.kind,
+        system.packages.join(", "),
+        system.remove
+    );
+    let copy = widgets::copy_button(ui, &system.remove, "Copy").on_hover_text(&tip);
+    a11y::for_what(
+        copy,
+        &format!("removal command for the {} package", system.kind),
+    );
+    widgets::chip(ui, ChipKind::Warn, &system.kind.to_uppercase()).on_hover_text(tip);
 }
 
 /// "1.4.0 · v1.4.1 available", coloured by whether it needs the user.

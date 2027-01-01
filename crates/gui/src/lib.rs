@@ -68,8 +68,6 @@ pub struct Pilot {
     /// Close the window once the job being stopped exits.
     close_after_stop: bool,
     focused: bool,
-    /// The card whose remove command was just copied, and when.
-    copied: Option<(Id, f64)>,
     /// This window is the Flatpak's, started from where Flatpak keeps it:
     /// it restarts through `flatpak run`, having no command on `PATH`.
     flatpak: bool,
@@ -120,7 +118,6 @@ impl Pilot {
             close_refused: None,
             close_after_stop: false,
             focused: false,
-            copied: None,
             flatpak: false,
             app_title_bar: false,
             text_scale: None,
