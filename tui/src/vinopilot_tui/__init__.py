@@ -1,3 +1,3 @@
 """vinoPilot's terminal UI: a thin frontend over the `vinopilot` command's `--json` API."""
 
-__version__ = "1.1.0"
+__version__ = "1.1.1"

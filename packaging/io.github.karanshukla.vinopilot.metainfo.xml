@@ -63,6 +63,16 @@
   </provides>
   <!-- Newest first. release.yml checks the tag has its line here. -->
   <releases>
+    <release version="1.1.1" date="2027-01-02">
+      <description>
+        <ul>
+          <li>Offers the restart after updating itself from source, and during Update all</li>
+          <li>Shows vinoAuthFace built from a checkout as a source install</li>
+          <li>Clearer buttons and text in the window</li>
+          <li>Security update for the D-Bus library (RUSTSEC-2026-0752)</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.1.0" date="2026-12-31">
       <description>
         <ul>
